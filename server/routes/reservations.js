@@ -3,9 +3,12 @@
 // ============================================================
 import express from 'express';
 import { db } from '../db.js';
-import { optionalAuth } from '../middleware/authMiddleware.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { canManageRestaurant, canViewReservation, forbidden } from '../access.js';
 
 const router = express.Router();
+
+const RESERVATION_STATUSES = ['confirmed', 'seated', 'completed', 'cancelled'];
 
 // GET /api/reservations/tables/:restaurantId
 // Get restaurant floor plan layout and table availability for date & slot
@@ -32,7 +35,7 @@ router.get('/tables/:restaurantId', (req, res) => {
 
 // POST /api/reservations/book
 // Create a new table reservation with optional pre-order dishes
-router.post('/book', optionalAuth, (req, res) => {
+router.post('/book', requireAuth, (req, res) => {
   try {
     const {
       restaurantId,
@@ -61,10 +64,10 @@ router.post('/book', optionalAuth, (req, res) => {
       });
     }
 
-    const userId = req.user ? req.user.id : (req.body.userId || 'guest_' + Date.now());
-    const finalName = customerName || (req.user ? req.user.name : 'Valued Guest');
-    const finalPhone = customerPhone || (req.user ? req.user.phone : '');
-    const finalEmail = customerEmail || (req.user ? req.user.email : '');
+    const userId = req.user.id;
+    const finalName = customerName || req.user.name;
+    const finalPhone = customerPhone || req.user.phone || '';
+    const finalEmail = customerEmail || req.user.email || '';
 
     const reservation = db.createReservation({
       userId,
@@ -101,17 +104,9 @@ router.post('/book', optionalAuth, (req, res) => {
 
 // GET /api/reservations/user
 // Get current user's reservations
-router.get('/user', optionalAuth, (req, res) => {
+router.get('/user', requireAuth, (req, res) => {
   try {
-    const userId = req.user ? req.user.id : req.query.userId;
-    const phone = req.query.phone || (req.user ? req.user.phone : '');
-
-    if (!userId && !phone) {
-      // Return all guest reservations or empty list
-      return res.json({ success: true, reservations: [] });
-    }
-
-    const reservations = db.getReservationsByUser(userId, phone);
+    const reservations = db.getReservationsByUser(req.user.id);
     res.json({
       success: true,
       reservations
@@ -124,9 +119,12 @@ router.get('/user', optionalAuth, (req, res) => {
 
 // GET /api/reservations/restaurant/:restaurantId
 // Get all reservations for merchant/restaurant dashboard
-router.get('/restaurant/:restaurantId', (req, res) => {
+router.get('/restaurant/:restaurantId', requireAuth, (req, res) => {
   try {
     const { restaurantId } = req.params;
+    if (!canManageRestaurant(req.user, restaurantId)) {
+      return forbidden(res, 'You do not manage this restaurant.');
+    }
     const reservations = db.getReservationsByRestaurant(restaurantId);
     res.json({
       success: true,
@@ -141,12 +139,13 @@ router.get('/restaurant/:restaurantId', (req, res) => {
 
 // GET /api/reservations/:id
 // Get details for a specific reservation
-router.get('/:id', (req, res) => {
+router.get('/:id', requireAuth, (req, res) => {
   try {
     const reservation = db.getReservationById(req.params.id);
     if (!reservation) {
       return res.status(404).json({ success: false, message: 'Reservation not found' });
     }
+    if (!canViewReservation(req.user, reservation)) return forbidden(res);
     res.json({ success: true, reservation });
   } catch (error) {
     console.error('Error fetching reservation by ID:', error);
@@ -156,10 +155,12 @@ router.get('/:id', (req, res) => {
 
 // PATCH /api/reservations/:id/cancel
 // Cancel a reservation
-router.patch('/:id/cancel', optionalAuth, (req, res) => {
+router.patch('/:id/cancel', requireAuth, (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
+    const existing = db.getReservationById(id);
+    if (existing && !canViewReservation(req.user, existing)) return forbidden(res);
     const result = db.cancelReservation(id, reason);
     if (result.success) {
       res.json({ success: true, message: 'Reservation cancelled successfully', reservation: result.reservation });
@@ -174,10 +175,17 @@ router.patch('/:id/cancel', optionalAuth, (req, res) => {
 
 // PATCH /api/reservations/:id/status
 // Update reservation status (seated, completed, confirmed, cancelled)
-router.patch('/:id/status', (req, res) => {
+router.patch('/:id/status', requireAuth, (req, res) => {
   try {
     const { id } = req.params;
     const { status, note } = req.body;
+    if (!RESERVATION_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Unknown reservation status' });
+    }
+    const existing = db.getReservationById(id);
+    if (existing && !canManageRestaurant(req.user, existing.restaurantId)) {
+      return forbidden(res, 'You do not manage this restaurant.');
+    }
     const result = db.updateReservationStatus(id, status, note);
     if (result.success) {
       res.json({ success: true, message: `Reservation marked as ${status}`, reservation: result.reservation });

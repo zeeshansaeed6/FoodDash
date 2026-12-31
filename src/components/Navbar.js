@@ -19,6 +19,7 @@ import { openMysteryBoxModal } from './MysteryBoxModal.js';
 import { openTasteMatchModal } from './TasteMatchModal.js';
 import { getCurrentUser, onAuthChange, logoutUser } from '../api/client.js';
 import { showToast } from './Toast.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function renderNavbar(onCartClick, onNavigate) {
   const nav = document.createElement('nav');
@@ -41,7 +42,7 @@ export function renderNavbar(onCartClick, onNavigate) {
 
         <button class="navbar__location" id="nav-location" aria-label="Change delivery location" title="Click to choose city or address">
           <span class="navbar__location-icon">📍</span>
-          <span class="navbar__location-text" id="nav-location-text">${loc.fullTitle || 'Select Location'}</span>
+          <span class="navbar__location-text" id="nav-location-text">${esc(loc.fullTitle || 'Select Location')}</span>
           <span class="navbar__location-arrow">▾</span>
         </button>
 
@@ -143,15 +144,15 @@ export function renderNavbar(onCartClick, onNavigate) {
           ${user ? `
             <div class="relative" id="user-menu-container">
               <button class="navbar__user-btn" id="nav-user-profile-btn" style="display: flex; align-items: center; gap: 6px; width: auto; padding: 4px 12px; border-radius: var(--radius-full);">
-                <span>${user.avatar || '👤'}</span>
-                <span style="font-size: 13px; font-weight: 600; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${user.name.split(' ')[0]}</span>
+                <span>${esc(user.avatar || '👤')}</span>
+                <span style="font-size: 13px; font-weight: 600; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(user.name.split(' ')[0])}</span>
                 <span style="font-size: 10px; color: var(--clr-text-muted);">▾</span>
               </button>
 
               <div id="user-dropdown-menu" style="display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 220px; background: var(--clr-bg-elevated); border: 1px solid var(--clr-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); padding: 8px; z-index: 500;">
                 <div style="padding: 8px 12px; border-bottom: 1px solid var(--clr-border); margin-bottom: 4px;">
-                  <div style="font-weight: bold; font-size: 13px;">${user.name}</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">${user.phone ? '+91 ' + user.phone : user.email || ''}</div>
+                  <div style="font-weight: bold; font-size: 13px;">${esc(user.name)}</div>
+                  <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(user.phone ? '+91 ' + user.phone : user.email || '')}</div>
                 </div>
                 <button class="user-menu-item" id="menu-profile" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 8px;">
                   <span>👤</span> My Profile
@@ -498,7 +499,7 @@ function renderSearchDropdown(dropdown, results, query, onNavigate, searchInput)
     dropdown.innerHTML = `
       <div style="padding: 24px; text-align: center; color: var(--clr-text-muted);">
         <div style="font-size: 2rem; margin-bottom: 8px;">🔍</div>
-        No results for "${query}"
+        No results for "${esc(query)}"
       </div>
     `;
     dropdown.classList.add('active');
@@ -511,11 +512,11 @@ function renderSearchDropdown(dropdown, results, query, onNavigate, searchInput)
     html += `<div class="search-dropdown__section-title">Restaurants</div>`;
     restaurants.slice(0, 4).forEach(r => {
       html += `
-        <div class="search-dropdown__item" data-type="restaurant" data-id="${r.id}">
+        <div class="search-dropdown__item" data-type="restaurant" data-id="${esc(r.id)}">
           <div class="search-dropdown__item-icon">🏪</div>
           <div class="search-dropdown__item-info">
-            <div class="search-dropdown__item-name">${r.name}</div>
-            <div class="search-dropdown__item-sub">${r.cuisines.join(' • ')} · ★ ${r.rating}</div>
+            <div class="search-dropdown__item-name">${esc(r.name)}</div>
+            <div class="search-dropdown__item-sub">${esc(r.cuisines.join(' • '))} · ★ ${esc(r.rating)}</div>
           </div>
         </div>
       `;
@@ -526,11 +527,11 @@ function renderSearchDropdown(dropdown, results, query, onNavigate, searchInput)
     html += `<div class="search-dropdown__section-title">Dishes</div>`;
     dishes.slice(0, 5).forEach(d => {
       html += `
-        <div class="search-dropdown__item" data-type="restaurant" data-id="${d.restaurantId}">
+        <div class="search-dropdown__item" data-type="restaurant" data-id="${esc(d.restaurantId)}">
           <div class="search-dropdown__item-icon">🍽️</div>
           <div class="search-dropdown__item-info">
-            <div class="search-dropdown__item-name">${d.name}</div>
-            <div class="search-dropdown__item-sub">${d.restaurantName} · ₹${d.price}</div>
+            <div class="search-dropdown__item-name">${esc(d.name)}</div>
+            <div class="search-dropdown__item-sub">${esc(d.restaurantName)} · ₹${esc(d.price)}</div>
           </div>
         </div>
       `;

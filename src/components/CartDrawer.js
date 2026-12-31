@@ -21,6 +21,7 @@ import { openLoginModal } from './LoginModal.js';
 import { loadGoogleMapsApi } from '../utils/googleMaps.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let isOpen = false;
 let drawerEl = null;
@@ -143,27 +144,27 @@ function renderDrawerContent(onGoHome) {
     const foodImg = (item.image && !item.image.includes('/images/rest')) ? item.image : getFoodImage(item.name, '', item.isVeg);
 
     return `
-      <div class="cart-drawer__item" data-key="${itemKey}" style="display: flex; gap: 10px; align-items: flex-start;">
-        <img src="${foodImg}" alt="${item.name}" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--clr-border); flex-shrink: 0; margin-top: 2px;" />
+      <div class="cart-drawer__item" data-key="${esc(itemKey)}" style="display: flex; gap: 10px; align-items: flex-start;">
+        <img src="${esc(foodImg)}" alt="${esc(item.name)}" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--clr-border); flex-shrink: 0; margin-top: 2px;" />
         <div class="cart-drawer__item-info" style="flex: 1;">
           <div class="cart-drawer__item-name">
             <span class="veg-indicator ${item.isVeg ? '' : 'nonveg'}" style="width:12px;height:12px;"></span>
-            <span>${item.name}</span>
+            <span>${esc(item.name)}</span>
           </div>
           
           <!-- Customization Tags -->
           ${custom ? `
             <div style="font-size: 11px; color: var(--clr-text-muted); margin: 3px 0; display: flex; flex-direction: column; gap: 2px;">
-              <div><b>Size:</b> ${custom.size} • <b>Spice:</b> ${custom.spice}</div>
-              ${custom.addons && custom.addons.length ? `<div><b>Add-ons:</b> ${custom.addons.join(', ')}</div>` : ''}
-              ${custom.instructions ? `<div style="color: #ffb703;"><i>Note: "${custom.instructions}"</i></div>` : ''}
+              <div><b>Size:</b> ${esc(custom.size)} • <b>Spice:</b> ${esc(custom.spice)}</div>
+              ${custom.addons && custom.addons.length ? `<div><b>Add-ons:</b> ${esc(custom.addons.join(', '))}</div>` : ''}
+              ${custom.instructions ? `<div style="color: #ffb703;"><i>Note: "${esc(custom.instructions)}"</i></div>` : ''}
             </div>
           ` : ''}
 
           <!-- Group Participant Badge -->
           ${item.participant ? `
             <div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0, 180, 216, 0.15); color: #00b4d8; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-top: 2px;">
-              👤 ${item.participant}
+              👤 ${esc(item.participant)}
             </div>
           ` : ''}
 
@@ -172,12 +173,12 @@ function renderDrawerContent(onGoHome) {
 
         <div style="display: flex; align-items: center; gap: 8px;">
           <div class="cart-drawer__item-controls">
-            <button class="cart-drawer__item-btn" data-action="decrease" data-key="${itemKey}" aria-label="Decrease quantity">−</button>
-            <span class="cart-drawer__item-qty">${item.qty}</span>
-            <button class="cart-drawer__item-btn" data-action="increase" data-key="${itemKey}" aria-label="Increase quantity">+</button>
+            <button class="cart-drawer__item-btn" data-action="decrease" data-key="${esc(itemKey)}" aria-label="Decrease quantity">−</button>
+            <span class="cart-drawer__item-qty">${esc(item.qty)}</span>
+            <button class="cart-drawer__item-btn" data-action="increase" data-key="${esc(itemKey)}" aria-label="Increase quantity">+</button>
           </div>
           <div class="cart-drawer__item-total">₹${price * item.qty}</div>
-          <button class="btn btn-ghost" data-action="delete" data-key="${itemKey}" title="Remove item" style="padding: 4px 6px; color: #ff5252; font-size: 15px; cursor: pointer;">
+          <button class="btn btn-ghost" data-action="delete" data-key="${esc(itemKey)}" title="Remove item" style="padding: 4px 6px; color: #ff5252; font-size: 15px; cursor: pointer;">
             🗑️
           </button>
         </div>
@@ -198,13 +199,13 @@ function renderDrawerContent(onGoHome) {
 
     <!-- Active Restaurant Info & Group Banner -->
     <div class="cart-drawer__restaurant" style="position: relative;">
-      <div class="cart-drawer__restaurant-name">🏪 ${cart.restaurantName}</div>
-      <div style="font-size: 11px; color: var(--clr-text-muted);">Delivering to: ${loc.fullTitle}</div>
+      <div class="cart-drawer__restaurant-name">🏪 ${esc(cart.restaurantName)}</div>
+      <div style="font-size: 11px; color: var(--clr-text-muted);">Delivering to: ${esc(loc.fullTitle)}</div>
 
       ${group ? `
         <div style="margin-top: 8px; background: rgba(0, 180, 216, 0.12); border: 1px solid rgba(0, 180, 216, 0.3); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
           <div>
-            <div style="font-size: 11px; font-weight: 800; color: #00b4d8;">👥 Group Order Active: ${group.roomName}</div>
+            <div style="font-size: 11px; font-weight: 800; color: #00b4d8;">👥 Group Order Active: ${esc(group.roomName)}</div>
             <div style="font-size: 10px; color: var(--clr-text-muted);">${group.participants.length} squad members ordered</div>
           </div>
           <button class="btn btn-secondary btn-sm" id="cart-group-modal-btn" style="padding: 4px 8px; font-size: 10px;">
@@ -318,12 +319,12 @@ function renderDrawerContent(onGoHome) {
 
     <div class="cart-drawer__coupon">
       <div class="cart-drawer__coupon-input-group">
-        <input type="text" class="cart-drawer__coupon-input" id="coupon-input" placeholder="Enter promo code" value="${appliedCouponCode}" aria-label="Coupon code" />
+        <input type="text" class="cart-drawer__coupon-input" id="coupon-input" placeholder="Enter promo code" value="${esc(appliedCouponCode)}" aria-label="Coupon code" />
         <button class="btn btn-ghost btn-sm" id="apply-coupon-btn">Apply</button>
       </div>
       ${appliedDiscount > 0 ? `
         <div style="font-size: 12px; color: var(--clr-success); margin-top: 6px; display: flex; justify-content: space-between;">
-          <span>✅ Code <b>${appliedCouponCode}</b> applied (-₹${appliedDiscount})</span>
+          <span>✅ Code <b>${esc(appliedCouponCode)}</b> applied (-₹${appliedDiscount})</span>
           <button id="remove-coupon-btn" style="background: none; border: none; color: #ff5252; cursor: pointer; font-size: 11px;">Remove</button>
         </div>
       ` : ''}
@@ -389,7 +390,7 @@ function renderDrawerContent(onGoHome) {
       ` : ''}
       ${discount > 0 ? `
       <div class="cart-drawer__bill-row discount">
-        <span class="cart-drawer__bill-label">Promo Discount (${appliedCouponCode})</span>
+        <span class="cart-drawer__bill-label">Promo Discount (${esc(appliedCouponCode)})</span>
         <span>-₹${discount}</span>
       </div>
       ` : ''}

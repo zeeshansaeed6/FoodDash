@@ -2,6 +2,8 @@
 // Restaurant Partner & Kitchen Dashboard Portal
 // ============================================================
 import { showToast } from './Toast.js';
+import { fetchMerchantOrders, updateOrderStatus, registerRestaurant, addMenuItem } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let isOpen = false;
 let merchantModalEl = null;
@@ -28,19 +30,10 @@ export function closeMerchantPortal() {
   }
 }
 
-async function fetchMerchantOrders() {
-  try {
-    const res = await fetch('/api/orders/merchant/all').then(r => r.json());
-    return res.orders || [];
-  } catch (e) {
-    return [];
-  }
-}
-
 async function renderMerchantContent() {
   if (!merchantModalEl) return;
 
-  const orders = await fetchMerchantOrders();
+  const { orders = [] } = await fetchMerchantOrders();
 
   merchantModalEl.innerHTML = `
     <div class="login-modal" style="max-width: 760px; max-height: 90vh; display: flex; flex-direction: column; padding: 0; overflow: hidden;">
@@ -85,16 +78,16 @@ async function renderMerchantContent() {
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
                     <div>
                       <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="font-family: monospace; font-weight: bold; color: var(--clr-primary-light);">${order.id}</span>
-                        <span class="badge" style="background: ${getStatusBg(order.status)}; color: white; padding: 2px 8px; font-size: 11px; border-radius: var(--radius-sm);">${order.status.toUpperCase()}</span>
+                        <span style="font-family: monospace; font-weight: bold; color: var(--clr-primary-light);">${esc(order.id)}</span>
+                        <span class="badge" style="background: ${getStatusBg(order.status)}; color: white; padding: 2px 8px; font-size: 11px; border-radius: var(--radius-sm);">${esc(order.status.toUpperCase())}</span>
                       </div>
                       <div style="font-size: 12px; color: var(--clr-text-muted); margin-top: 4px;">
-                        👤 <b>${order.userName || 'Customer'}</b> • 📍 ${order.deliveryAddress || 'Delivery Address'}
+                        👤 <b>${esc(order.userName || 'Customer')}</b> • 📍 ${esc(order.deliveryAddress || 'Delivery Address')}
                       </div>
                     </div>
                     <div style="text-align: right;">
-                      <div style="font-size: 16px; font-weight: 800; color: hsl(140, 90%, 65%);">₹${order.bill?.grandTotal || 0}</div>
-                      <div style="font-size: 11px; color: var(--clr-text-muted);">${order.paymentMethod?.toUpperCase()} (${order.paymentStatus || 'PAID'})</div>
+                      <div style="font-size: 16px; font-weight: 800; color: hsl(140, 90%, 65%);">₹${esc(order.bill?.grandTotal || 0)}</div>
+                      <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(order.paymentMethod?.toUpperCase())} (${esc(order.paymentStatus || 'PAID')})</div>
                     </div>
                   </div>
 
@@ -102,21 +95,21 @@ async function renderMerchantContent() {
                   <div style="background: var(--clr-bg-elevated); padding: 10px; border-radius: var(--radius-md); margin-bottom: 12px; font-size: 13px;">
                     ${(order.items || []).map(i => `
                       <div style="display: flex; justify-content: space-between; padding: 2px 0;">
-                        <span>• <b>${i.qty}x</b> ${i.name}</span>
-                        <span>₹${i.price * i.qty}</span>
+                        <span>• <b>${esc(i.qty)}x</b> ${esc(i.name)}</span>
+                        <span>₹${esc(i.price * i.qty)}</span>
                       </div>
                     `).join('')}
                   </div>
 
                   <!-- Action Status Buttons for Kitchen -->
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button class="btn btn-secondary btn-sm order-action-btn" data-id="${order.id}" data-status="preparing" ${order.status === 'preparing' ? 'disabled' : ''}>
+                    <button class="btn btn-secondary btn-sm order-action-btn" data-id="${esc(order.id)}" data-status="preparing" ${order.status === 'preparing' ? 'disabled' : ''}>
                       👨‍🍳 Mark Preparing
                     </button>
-                    <button class="btn btn-secondary btn-sm order-action-btn" data-id="${order.id}" data-status="out_for_delivery" ${order.status === 'out_for_delivery' ? 'disabled' : ''}>
+                    <button class="btn btn-secondary btn-sm order-action-btn" data-id="${esc(order.id)}" data-status="out_for_delivery" ${order.status === 'out_for_delivery' ? 'disabled' : ''}>
                       🛵 Dispatch Driver
                     </button>
-                    <button class="btn btn-primary btn-sm order-action-btn" data-id="${order.id}" data-status="delivered" ${order.status === 'delivered' ? 'disabled' : ''}>
+                    <button class="btn btn-primary btn-sm order-action-btn" data-id="${esc(order.id)}" data-status="delivered" ${order.status === 'delivered' ? 'disabled' : ''}>
                       ✅ Mark Delivered
                     </button>
                   </div>
@@ -269,15 +262,14 @@ async function renderMerchantContent() {
       btn.disabled = true;
 
       try {
-        const res = await fetch(`/api/orders/${id}/status`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status })
-        }).then(r => r.json());
+        const res = await updateOrderStatus(id, status);
 
         if (res.success) {
           showToast(`Order ${id} is now ${status.replace(/_/g, ' ').toUpperCase()}`, '👨‍🍳');
           renderMerchantContent();
+        } else {
+          btn.disabled = false;
+          showToast(res.message || 'Failed to update order status', '❌');
         }
       } catch (err) {
         showToast('Failed to update order status', '❌');
@@ -297,20 +289,7 @@ async function renderMerchantContent() {
     const deliveryFee = merchantModalEl.querySelector('#m-rest-fee').value;
     const offer = merchantModalEl.querySelector('#m-rest-offer').value;
 
-    const res = await fetch('/api/restaurants', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        cuisines,
-        cityName,
-        area,
-        priceForTwo,
-        deliveryTime,
-        deliveryFee,
-        offer
-      })
-    }).then(r => r.json());
+    const res = await registerRestaurant({ name, cuisines, cityName, area, priceForTwo, deliveryTime, deliveryFee, offer });
 
     if (res.success) {
       showToast(`Restaurant "${res.restaurant.name}" registered successfully! 🎉`, '✅', 4000);
@@ -332,18 +311,7 @@ async function renderMerchantContent() {
     const isBestseller = merchantModalEl.querySelector('#m-dish-isbestseller').checked;
     const desc = merchantModalEl.querySelector('#m-dish-desc').value.trim();
 
-    const res = await fetch(`/api/restaurants/${restId}/menu`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        price,
-        category,
-        isVeg,
-        isBestseller,
-        desc
-      })
-    }).then(r => r.json());
+    const res = await addMenuItem(restId, { name, price, category, isVeg, isBestseller, desc });
 
     if (res.success) {
       showToast(`Dish "${name}" added to menu successfully! 🍲`, '✅', 4000);

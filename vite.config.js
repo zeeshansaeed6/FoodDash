@@ -1,3 +1,5 @@
+import os from 'os';
+import path from 'path';
 import { defineConfig } from 'vite';
 
 const customDashboardLinksPlugin = () => {
@@ -28,6 +30,10 @@ export default defineConfig({
   root: '.',
   publicDir: 'public',
   plugins: [customDashboardLinksPlugin()],
+  test: {
+    // Keep test users and orders out of server/db_data.json
+    env: { DB_FILE: path.join(os.tmpdir(), `fooddash-test-${process.pid}.json`) }
+  },
   server: {
     port: 5173,
     open: false,

@@ -8,39 +8,37 @@ import {
   fetchRestaurantSettings,
   updateRestaurantSettings,
   toggleMenuItemStock,
-  fetchRestaurantAnalytics
+  fetchRestaurantAnalytics,
+  fetchMyRestaurants,
+  registerRestaurant,
+  fetchMerchantOrders,
+  updateOrderStatus,
+  fetchRestaurantReservations,
+  updateReservationStatus
 } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
-// Pre-configured partner outlets for 1-click login and testing
+// Sample outlets. The server only lets people manage these in demo mode (npm run dev).
 const DEMO_MERCHANTS = [
-  { id: 1, name: 'Spice Garden', email: 'spice@fooddash.com', password: '123', cuisine: 'North Indian, Biryani', area: 'Koramangala 4th Block, Bangalore', rating: 4.6, phone: '+91 98765 11001' },
-  { id: 2, name: 'The Burger Club', email: 'burger@fooddash.com', password: '123', cuisine: 'Burgers, American, Fast Food', area: 'Indiranagar 100ft Road, Bangalore', rating: 4.4, phone: '+91 98765 11002' },
-  { id: 3, name: 'Pizza Paradise', email: 'pizza@fooddash.com', password: '123', cuisine: 'Italian, Pizza, Pastas', area: 'HSR Layout Sector 3, Bangalore', rating: 4.7, phone: '+91 98765 11003' },
-  { id: 4, name: 'Biryani House', email: 'biryani@fooddash.com', password: '123', cuisine: 'Hyderabadi, Mughlai', area: 'Whitefield Main Road, Bangalore', rating: 4.8, phone: '+91 98765 11004' },
-  { id: 5, name: 'Sushi Express', email: 'sushi@fooddash.com', password: '123', cuisine: 'Japanese, Asian, Bowls', area: 'MG Road Metro, Bangalore', rating: 4.5, phone: '+91 98765 11005' },
-  { id: 6, name: 'Tandoori Nights', email: 'tandoori@fooddash.com', password: '123', cuisine: 'Kebabs, Mughlai, Grills', area: 'JP Nagar 2nd Phase, Bangalore', rating: 4.3, phone: '+91 98765 11006' }
+  { id: 1, name: 'Spice Garden', cuisine: 'North Indian, Biryani', area: 'Koramangala 4th Block, Bangalore', rating: 4.6, phone: '+91 98765 11001' },
+  { id: 2, name: 'The Burger Club', cuisine: 'Burgers, American, Fast Food', area: 'Indiranagar 100ft Road, Bangalore', rating: 4.4, phone: '+91 98765 11002' },
+  { id: 3, name: 'Pizza Paradise', cuisine: 'Italian, Pizza, Pastas', area: 'HSR Layout Sector 3, Bangalore', rating: 4.7, phone: '+91 98765 11003' },
+  { id: 4, name: 'Biryani House', cuisine: 'Hyderabadi, Mughlai', area: 'Whitefield Main Road, Bangalore', rating: 4.8, phone: '+91 98765 11004' },
+  { id: 5, name: 'Sushi Express', cuisine: 'Japanese, Asian, Bowls', area: 'MG Road Metro, Bangalore', rating: 4.5, phone: '+91 98765 11005' },
+  { id: 6, name: 'Tandoori Nights', cuisine: 'Kebabs, Mughlai, Grills', area: 'JP Nagar 2nd Phase, Bangalore', rating: 4.3, phone: '+91 98765 11006' }
 ];
 
-export function renderMerchantPage(container, onNavigate) {
-  // Safely check active logged-in merchant
-  let currentMerchant = null;
-  try {
-    const raw = localStorage.getItem('fooddash_active_merchant');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && parsed.id && parsed.name) {
-        currentMerchant = parsed;
-      }
-    }
-  } catch (e) {
-    currentMerchant = null;
-  }
+const ACTIVE_OUTLET_KEY = 'fooddash_active_merchant';
 
-  // Fallback to default demo outlet if not set so dashboard is immediately ready
-  if (!currentMerchant) {
-    currentMerchant = DEMO_MERCHANTS[0];
-    localStorage.setItem('fooddash_active_merchant', JSON.stringify(currentMerchant));
-  }
+function toOutlet(restaurant) {
+  return { ...restaurant, cuisine: restaurant.cuisines.join(', ') };
+}
+
+export async function renderMerchantPage(container, onNavigate) {
+  const { restaurants = [], demoMode } = await fetchMyRestaurants();
+  const outlets = [...restaurants.map(toOutlet), ...(demoMode ? DEMO_MERCHANTS : [])];
+  const savedId = Number(localStorage.getItem(ACTIVE_OUTLET_KEY));
+  let currentMerchant = outlets.find(o => o.id === savedId) || outlets[0] || null;
 
   let activeTab = 'orders';
   let outletSettings = {
@@ -53,9 +51,9 @@ export function renderMerchantPage(container, onNavigate) {
   function saveActiveMerchant(merchant) {
     currentMerchant = merchant;
     if (merchant) {
-      localStorage.setItem('fooddash_active_merchant', JSON.stringify(merchant));
+      localStorage.setItem(ACTIVE_OUTLET_KEY, merchant.id);
     } else {
-      localStorage.removeItem('fooddash_active_merchant');
+      localStorage.removeItem(ACTIVE_OUTLET_KEY);
     }
     renderHub();
   }
@@ -100,48 +98,52 @@ export function renderMerchantPage(container, onNavigate) {
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px;">
             
-            <!-- Direct Credentials Login Form -->
+            <!-- Register a new outlet owned by the signed-in user -->
             <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-2xl); padding: 32px; box-shadow: var(--shadow-xl);">
-              <h2 style="font-size: 18px; font-weight: 800; margin: 0 0 4px; color: white;">Partner Sign In</h2>
-              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0 0 20px;">Enter your restaurant email/ID and secret password</p>
+              <h2 style="font-size: 18px; font-weight: 800; margin: 0 0 4px; color: white;">Register a Restaurant</h2>
+              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0 0 20px;">It will be linked to your account, and only you can manage it</p>
 
-              <form id="merchant-login-form" style="display: flex; flex-direction: column; gap: 16px;">
+              <form id="merchant-register-form" style="display: flex; flex-direction: column; gap: 16px;">
                 <div>
-                  <label style="font-size: 12px; font-weight: 700; color: var(--clr-text-muted); display: block; margin-bottom: 6px;">Restaurant Email / Outlet ID</label>
-                  <input type="text" id="merchant-email-input" placeholder="e.g. spice@fooddash.com" required style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
+                  <label for="merchant-name-input" style="font-size: 12px; font-weight: 700; color: var(--clr-text-muted); display: block; margin-bottom: 6px;">Restaurant Name</label>
+                  <input type="text" id="merchant-name-input" placeholder="e.g. Spice Route" required style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white;" />
                 </div>
-
                 <div>
-                  <label style="font-size: 12px; font-weight: 700; color: var(--clr-text-muted); display: block; margin-bottom: 6px;">Password</label>
-                  <input type="password" id="merchant-pass-input" placeholder="Enter outlet password" required style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
+                  <label for="merchant-city-input" style="font-size: 12px; font-weight: 700; color: var(--clr-text-muted); display: block; margin-bottom: 6px;">City</label>
+                  <input type="text" id="merchant-city-input" placeholder="e.g. Bangalore" required style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white;" />
+                </div>
+                <div>
+                  <label for="merchant-cuisines-input" style="font-size: 12px; font-weight: 700; color: var(--clr-text-muted); display: block; margin-bottom: 6px;">Cuisines (comma separated)</label>
+                  <input type="text" id="merchant-cuisines-input" placeholder="e.g. Indian, Chinese" required style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white;" />
                 </div>
 
                 <button type="submit" class="btn btn-primary" style="padding: 13px; font-size: 15px; font-weight: 800; border-radius: var(--radius-md); background: linear-gradient(135deg, #ef4444, #f97316); border: none; cursor: pointer; margin-top: 6px;">
-                  🚀 Open Kitchen Hub
+                  🚀 Register & Open Kitchen Hub
                 </button>
               </form>
             </div>
 
-            <!-- Quick Demo 1-Click Outlet Switcher -->
+            <!-- Outlet Switcher -->
+            ${outlets.length === 0 ? '' : `
             <div style="background: rgba(255,255,255,0.02); border: 1px dashed var(--clr-border); border-radius: var(--radius-2xl); padding: 28px;">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <h3 style="font-size: 16px; font-weight: 800; margin: 0; color: white;">⚡ 1-Click Demo Outlets</h3>
-                <span style="font-size: 10px; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; color: var(--clr-text-muted);">Instant Testing</span>
+                <h3 style="font-size: 16px; font-weight: 800; margin: 0; color: white;">🏪 Your Outlets</h3>
               </div>
-              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0 0 16px;">Select any partner restaurant to immediately access its kitchen dashboard:</p>
+              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0 0 16px;">Select a restaurant to open its kitchen dashboard:</p>
 
               <div style="display: flex; flex-direction: column; gap: 10px; max-height: 280px; overflow-y: auto; padding-right: 4px;">
-                ${DEMO_MERCHANTS.map(m => `
-                  <button class="btn-demo-merchant" data-id="${m.id}" style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-lg); padding: 12px 16px; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;">
+                ${outlets.map(m => `
+                  <button class="btn-open-outlet" data-id="${m.id}" style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-lg); padding: 12px 16px; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;">
                     <div>
-                      <div style="font-weight: 800; font-size: 14px; color: white;">🏪 ${m.name}</div>
-                      <div style="font-size: 11px; color: var(--clr-text-muted);">${m.cuisine} • Outlet #${m.id}</div>
+                      <div style="font-weight: 800; font-size: 14px; color: white;">🏪 ${esc(m.name)}</div>
+                      <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(m.cuisine)} • Outlet #${m.id}</div>
                     </div>
-                    <span style="font-size: 12px; color: #f87171; font-weight: bold;">Login →</span>
+                    <span style="font-size: 12px; color: #f87171; font-weight: bold;">Open →</span>
                   </button>
                 `).join('')}
               </div>
             </div>
+            `}
 
           </div>
 
@@ -154,39 +156,34 @@ export function renderMerchantPage(container, onNavigate) {
       </div>
     `;
 
-    // Demo buttons
-    container.querySelectorAll('.btn-demo-merchant').forEach(btn => {
+    // Outlet buttons
+    container.querySelectorAll('.btn-open-outlet').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = parseInt(btn.dataset.id);
-        const merchant = DEMO_MERCHANTS.find(m => m.id === id);
+        const merchant = outlets.find(m => m.id === id);
         if (merchant) {
-          showToast(`Logged into ${merchant.name} Kitchen Hub! 🧑‍🍳`, '✅');
+          showToast(`Opened ${merchant.name} Kitchen Hub! 🧑‍🍳`, '✅');
           saveActiveMerchant(merchant);
         }
       });
     });
 
     // Form Submit
-    container.querySelector('#merchant-login-form')?.addEventListener('submit', (e) => {
+    container.querySelector('#merchant-register-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = container.querySelector('#merchant-email-input').value.trim().toLowerCase();
-
-      // Find matching demo or stored merchant
-      let found = DEMO_MERCHANTS.find(m => m.email.toLowerCase() === email || m.name.toLowerCase() === email);
-      if (!found) {
-        found = {
-          id: Math.floor(100 + Math.random() * 900),
-          name: email.split('@')[0].toUpperCase(),
-          email: email,
-          cuisine: 'Custom Multi-Cuisine',
-          area: 'Bangalore Metro Hub',
-          rating: 4.8,
-          phone: '+91 99999 00000'
-        };
+      const res = await registerRestaurant({
+        name: container.querySelector('#merchant-name-input').value.trim(),
+        cityName: container.querySelector('#merchant-city-input').value.trim(),
+        cuisines: container.querySelector('#merchant-cuisines-input').value.trim()
+      });
+      if (!res.success) {
+        showToast(res.message || 'Could not register the restaurant', '❌');
+        return;
       }
-
-      showToast(`Welcome back, ${found.name}! 🧑‍🍳`, '✅');
-      saveActiveMerchant(found);
+      const outlet = toOutlet(res.restaurant);
+      outlets.unshift(outlet);
+      showToast(`${outlet.name} is registered! 🧑‍🍳`, '✅');
+      saveActiveMerchant(outlet);
     });
 
     container.querySelector('#btn-login-back-home')?.addEventListener('click', () => onNavigate('home'));
@@ -206,7 +203,7 @@ export function renderMerchantPage(container, onNavigate) {
           <div class="container" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 12px;">
               <span class="portal-badge-pill" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4);">
-                🧑‍🍳 OUTLET #${currentMerchant.id || 1}: ${(currentMerchant.name || 'Partner Outlet').toUpperCase()}
+                🧑‍🍳 OUTLET #${esc(currentMerchant.id || 1)}: ${esc((currentMerchant.name || 'Partner Outlet').toUpperCase())}
               </span>
               <span style="font-size: 13px; color: var(--clr-text-muted);">
                 Managing Live Kitchen, Cooking Times, Surge Multipliers, Stock & Analytics
@@ -221,7 +218,7 @@ export function renderMerchantPage(container, onNavigate) {
                 🛵 Rider Fleet
               </button>
               <button class="btn btn-secondary btn-sm" id="btn-merchant-logout" style="font-size: 12px; border-radius: var(--radius-full); background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.4);">
-                🚪 Log Out / Switch Outlet
+                🔁 Switch / Add Outlet
               </button>
             </div>
           </div>
@@ -233,13 +230,13 @@ export function renderMerchantPage(container, onNavigate) {
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
               <div>
                 <div style="display: flex; align-items: center; gap: 12px;">
-                  <h1 style="font-size: 24px; font-weight: 800; margin: 0; color: white;">🏪 ${currentMerchant.name || 'Partner Outlet'}</h1>
+                  <h1 style="font-size: 24px; font-weight: 800; margin: 0; color: white;">🏪 ${esc(currentMerchant.name || 'Partner Outlet')}</h1>
                   <span style="background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: bold;">
-                    ⭐ ${currentMerchant.rating || '4.8'} Rating
+                    ⭐ ${esc(currentMerchant.rating || '4.8')} Rating
                   </span>
                 </div>
                 <div style="font-size: 13px; color: var(--clr-text-muted); margin-top: 4px;">
-                  📍 ${currentMerchant.area || 'Bangalore'} • 🍽️ ${currentMerchant.cuisine || 'Multi-Cuisine'} • 📞 ${currentMerchant.phone || '+91 98765 00000'}
+                  📍 ${esc(currentMerchant.area || 'Bangalore')} • 🍽️ ${esc(currentMerchant.cuisine || 'Multi-Cuisine')} • 📞 ${esc(currentMerchant.phone || '+91 98765 00000')}
                 </div>
               </div>
 
@@ -340,7 +337,6 @@ export function renderMerchantPage(container, onNavigate) {
 
     container.querySelector('#btn-merchant-logout')?.addEventListener('click', () => {
       saveActiveMerchant(null);
-      showToast('Logged out of restaurant partner account 🔒', '🚪');
     });
 
     // Outlet Open/Close Toggle
@@ -386,34 +382,17 @@ export function renderMerchantPage(container, onNavigate) {
     });
 
     async function fetchIsolatedOrders() {
-      try {
-        const res = await fetch('/api/orders/merchant/all');
-        const data = await res.json();
-        const allOrders = data.orders || [];
-        // STRICT DATA ISOLATION: Only return orders for THIS restaurant!
-        return allOrders.filter(o => 
-          (o.restaurantId && parseInt(o.restaurantId) === parseInt(currentMerchant.id)) ||
-          (o.restaurantName && o.restaurantName.toLowerCase() === currentMerchant.name.toLowerCase())
-        );
-      } catch (e) {
-        return [];
-      }
+      const { orders = [] } = await fetchMerchantOrders();
+      return orders.filter(o => parseInt(o.restaurantId) === currentMerchant.id);
     }
 
     async function updateStatus(orderId, status) {
-      try {
-        const res = await fetch(`/api/orders/${orderId}/status`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status, note: `Status advanced to ${status} by ${currentMerchant.name}` })
-        });
-        const data = await res.json();
-        if (data.success) {
-          showToast(`Order updated to: ${status.toUpperCase()} 👨‍🍳`, '✅');
-          renderTabContent();
-        }
-      } catch (e) {
-        showToast('Failed to update status', '❌');
+      const res = await updateOrderStatus(orderId, status, `Status advanced to ${status} by ${currentMerchant.name}`);
+      if (res.success) {
+        showToast(`Order updated to: ${status.toUpperCase()} 👨‍🍳`, '✅');
+        renderTabContent();
+      } else {
+        showToast(res.message || 'Failed to update status', '❌');
       }
     }
 
@@ -432,9 +411,9 @@ export function renderMerchantPage(container, onNavigate) {
           pane.innerHTML = `
             <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-xl); padding: 60px 20px; text-align: center;">
               <div style="font-size: 54px; margin-bottom: 12px;">🍳</div>
-              <h3 style="font-size: 18px; font-weight: 700; margin: 0 0 6px;">Kitchen Queue is Clear for ${currentMerchant.name}</h3>
+              <h3 style="font-size: 18px; font-weight: 700; margin: 0 0 6px;">Kitchen Queue is Clear for ${esc(currentMerchant.name)}</h3>
               <p style="font-size: 13px; color: var(--clr-text-muted); max-width: 440px; margin: 0 auto 18px;">
-                New customer orders placed for <b>${currentMerchant.name}</b> will automatically pop up here with live status advancements.
+                New customer orders placed for <b>${esc(currentMerchant.name)}</b> will automatically pop up here with live status advancements.
               </p>
               <button class="btn btn-secondary btn-sm" id="btn-refresh-orders" style="border-radius: var(--radius-full);">
                 🔄 Check for New Tickets
@@ -462,24 +441,24 @@ export function renderMerchantPage(container, onNavigate) {
                 <div>
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
                     <div>
-                      <span style="font-family: monospace; font-size: 13px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px;">#${(order.id || '').toString().slice(-6)}</span>
+                      <span style="font-family: monospace; font-size: 13px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px;">#${esc((order.id || '').toString().slice(-6))}</span>
                       <span style="margin-left: 8px; font-size: 11px; font-weight: bold; text-transform: uppercase; color: ${order.status === 'confirmed' ? '#ef4444' : order.status === 'preparing' ? '#fbbf24' : '#4ade80'};">
-                        ● ${order.status}
+                        ● ${esc(order.status)}
                       </span>
                     </div>
-                    <div style="font-size: 16px; font-weight: 800; color: #4ade80;">₹${order.bill?.grandTotal || 0}</div>
+                    <div style="font-size: 16px; font-weight: 800; color: #4ade80;">₹${esc(order.bill?.grandTotal || 0)}</div>
                   </div>
 
                   <div style="font-size: 12px; color: var(--clr-text-muted); margin-bottom: 12px;">
-                    👤 <b>${order.userName || 'Customer'}</b> (${order.userPhone || '+91 98765 00000'})
-                    <br />📍 ${order.deliveryAddress || 'Customer Doorstep'}
+                    👤 <b>${esc(order.userName || 'Customer')}</b> (${esc(order.userPhone || '+91 98765 00000')})
+                    <br />📍 ${esc(order.deliveryAddress || 'Customer Doorstep')}
                   </div>
 
                   <!-- Item List -->
                   <div style="background: rgba(0,0,0,0.25); border-radius: var(--radius-md); padding: 12px; margin-bottom: 16px; font-size: 13px;">
                     ${(order.items || []).map(item => `
                       <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.05);">
-                        <span><b>${item.qty || 1}x</b> ${item.name}</span>
+                        <span><b>${esc(item.qty || 1)}x</b> ${esc(item.name)}</span>
                         <span style="color: var(--clr-text-muted);">₹${(item.price || 0) * (item.qty || 1)}</span>
                       </div>
                     `).join('')}
@@ -489,15 +468,15 @@ export function renderMerchantPage(container, onNavigate) {
                 <!-- Kitchen Workflow Progression Buttons -->
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                   ${order.status === 'confirmed' ? `
-                    <button class="btn btn-primary btn-advance-status" data-id="${order.id}" data-status="preparing" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #f59e0b; border: none; font-size: 12px;">
+                    <button class="btn btn-primary btn-advance-status" data-id="${esc(order.id)}" data-status="preparing" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #f59e0b; border: none; font-size: 12px;">
                       🍳 Accept & Start Cooking
                     </button>
                   ` : order.status === 'preparing' ? `
-                    <button class="btn btn-primary btn-advance-status" data-id="${order.id}" data-status="rider_assigned" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #10b981; border: none; font-size: 12px;">
+                    <button class="btn btn-primary btn-advance-status" data-id="${esc(order.id)}" data-status="rider_assigned" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #10b981; border: none; font-size: 12px;">
                       📦 Food Packed • Call Rider
                     </button>
                   ` : order.status === 'rider_assigned' || order.status === 'out_for_delivery' ? `
-                    <button class="btn btn-primary btn-advance-status" data-id="${order.id}" data-status="delivered" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #3b82f6; border: none; font-size: 12px;">
+                    <button class="btn btn-primary btn-advance-status" data-id="${esc(order.id)}" data-status="delivered" style="flex: 1; border-radius: var(--radius-md); font-weight: bold; padding: 10px; background: #3b82f6; border: none; font-size: 12px;">
                       ✅ Mark Handed Off / Delivered
                     </button>
                   ` : `
@@ -517,14 +496,7 @@ export function renderMerchantPage(container, onNavigate) {
         });
 
       } else if (activeTab === 'reservations') {
-        let reservations = [];
-        try {
-          const res = await fetch(`/api/reservations/restaurant/${currentMerchant.id}`);
-          const data = await res.json();
-          reservations = data.reservations || [];
-        } catch (e) {
-          reservations = [];
-        }
+        const { reservations = [] } = await fetchRestaurantReservations(currentMerchant.id);
 
         if (reservations.length === 0) {
           pane.innerHTML = `
@@ -559,36 +531,36 @@ export function renderMerchantPage(container, onNavigate) {
               <div style="background: var(--clr-surface); border: 1px solid ${res.status === 'confirmed' ? '#3b82f6' : res.status === 'seated' ? '#10b981' : '#64748b'}; border-radius: var(--radius-xl); padding: 20px; box-shadow: var(--shadow-md);">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
                   <div>
-                    <span style="font-family: monospace; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; color: var(--clr-primary);">${res.id}</span>
+                    <span style="font-family: monospace; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px; color: var(--clr-primary);">${esc(res.id)}</span>
                     <span style="margin-left: 6px; font-size: 11px; font-weight: bold; text-transform: uppercase; color: ${res.status === 'confirmed' ? '#60a5fa' : res.status === 'seated' ? '#4ade80' : '#94a3b8'};">
-                      ● ${res.status}
+                      ● ${esc(res.status)}
                     </span>
                   </div>
-                  <span style="font-size: 11px; color: var(--clr-text-muted);">📅 ${res.date} • ⏰ ${res.timeSlot}</span>
+                  <span style="font-size: 11px; color: var(--clr-text-muted);">📅 ${esc(res.date)} • ⏰ ${esc(res.timeSlot)}</span>
                 </div>
 
                 <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 12px; margin-bottom: 14px;">
                   <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                    <span style="font-weight: 700; font-size: 14px; color: white;">👤 ${res.customerName}</span>
-                    <span style="font-weight: 700; font-size: 13px; color: #4ade80;">👥 ${res.guests} Guests</span>
+                    <span style="font-weight: 700; font-size: 14px; color: white;">👤 ${esc(res.customerName)}</span>
+                    <span style="font-weight: 700; font-size: 13px; color: #4ade80;">👥 ${esc(res.guests)} Guests</span>
                   </div>
-                  <div style="font-size: 12px; color: var(--clr-text-muted);">📞 ${res.customerPhone || 'Not provided'}</div>
-                  <div style="font-size: 12px; color: var(--clr-primary); font-weight: 600; margin-top: 4px;">🪑 ${res.tableNames || 'Window Table'}</div>
-                  ${res.occasion ? `<div style="font-size: 11px; color: #f59e0b; margin-top: 2px;">🎉 Occasion: ${res.occasion}</div>` : ''}
+                  <div style="font-size: 12px; color: var(--clr-text-muted);">📞 ${esc(res.customerPhone || 'Not provided')}</div>
+                  <div style="font-size: 12px; color: var(--clr-primary); font-weight: 600; margin-top: 4px;">🪑 ${esc(res.tableNames || 'Window Table')}</div>
+                  ${res.occasion ? `<div style="font-size: 11px; color: #f59e0b; margin-top: 2px;">🎉 Occasion: ${esc(res.occasion)}</div>` : ''}
                 </div>
 
                 <!-- Action Buttons -->
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
                   ${res.status === 'confirmed' ? `
-                    <button class="btn btn-sm btn-res-action" data-id="${res.id}" data-status="seated" style="flex: 1; background: #10b981; color: white; border: none; font-weight: 700; border-radius: var(--radius-md); padding: 8px;">
+                    <button class="btn btn-sm btn-res-action" data-id="${esc(res.id)}" data-status="seated" style="flex: 1; background: #10b981; color: white; border: none; font-weight: 700; border-radius: var(--radius-md); padding: 8px;">
                       🪑 Mark Guest Seated
                     </button>
                   ` : res.status === 'seated' ? `
-                    <button class="btn btn-sm btn-res-action" data-id="${res.id}" data-status="completed" style="flex: 1; background: #3b82f6; color: white; border: none; font-weight: 700; border-radius: var(--radius-md); padding: 8px;">
+                    <button class="btn btn-sm btn-res-action" data-id="${esc(res.id)}" data-status="completed" style="flex: 1; background: #3b82f6; color: white; border: none; font-weight: 700; border-radius: var(--radius-md); padding: 8px;">
                       ✅ Mark Dining Complete
                     </button>
                   ` : `
-                    <div style="font-size: 12px; color: #94a3b8; font-weight: 600; padding: 6px;">Status: ${res.status.toUpperCase()}</div>
+                    <div style="font-size: 12px; color: #94a3b8; font-weight: 600; padding: 6px;">Status: ${esc(res.status.toUpperCase())}</div>
                   `}
                 </div>
               </div>
@@ -601,19 +573,12 @@ export function renderMerchantPage(container, onNavigate) {
           btn.addEventListener('click', async () => {
             const resId = btn.dataset.id;
             const newStatus = btn.dataset.status;
-            try {
-              const r = await fetch(`/api/reservations/${resId}/status`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: newStatus })
-              });
-              const d = await r.json();
-              if (d.success) {
-                showToast(`Reservation status updated to: ${newStatus.toUpperCase()}`, 'success');
-                renderTabContent();
-              }
-            } catch (err) {
-              showToast('Failed to update reservation status', 'error');
+            const res = await updateReservationStatus(resId, newStatus);
+            if (res.success) {
+              showToast(`Reservation status updated to: ${newStatus.toUpperCase()}`, 'success');
+              renderTabContent();
+            } else {
+              showToast(res.message || 'Failed to update reservation status', 'error');
             }
           });
         });
@@ -627,7 +592,7 @@ export function renderMerchantPage(container, onNavigate) {
         pane.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
             <div>
-              <h2 style="font-size: 18px; font-weight: 800; margin: 0;">${currentMerchant.name} Menu & Live Stock Inventory (${menuItems.length} Dishes)</h2>
+              <h2 style="font-size: 18px; font-weight: 800; margin: 0;">${esc(currentMerchant.name)} Menu & Live Stock Inventory (${menuItems.length} Dishes)</h2>
               <p style="font-size: 12px; color: var(--clr-text-muted); margin: 2px 0 0;">Toggle item in-stock status (86'd) or manage dish prices in real-time</p>
             </div>
             <button class="btn btn-primary btn-sm" id="btn-menu-add-shortcut" style="border-radius: var(--radius-full); font-weight: 700; font-size: 12px; padding: 8px 16px; background: #ef4444; border: none;">
@@ -648,13 +613,13 @@ export function renderMerchantPage(container, onNavigate) {
                   <div style="display: flex; gap: 12px; align-items: center;">
                     <div style="font-size: 28px;">${item.isVeg ? '🥗' : '🍗'}</div>
                     <div>
-                      <div style="font-weight: 800; font-size: 14px; color: white;">${item.name}</div>
-                      <div style="font-size: 12px; color: #4ade80; font-weight: bold;">₹${item.price}</div>
-                      <div style="font-size: 11px; color: var(--clr-text-muted);">${item.category || 'Specialty'}</div>
+                      <div style="font-weight: 800; font-size: 14px; color: white;">${esc(item.name)}</div>
+                      <div style="font-size: 12px; color: #4ade80; font-weight: bold;">₹${esc(item.price)}</div>
+                      <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(item.category || 'Specialty')}</div>
                     </div>
                   </div>
                   <div>
-                    <button class="btn-stock-toggle btn btn-sm" data-item-id="${item.id}" data-sold="${isSoldOut ? '1' : '0'}" style="font-size: 11px; padding: 6px 12px; border-radius: var(--radius-full); border: 1.5px solid ${isSoldOut ? '#ef4444' : '#22c55e'}; background: ${isSoldOut ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.15)'}; color: ${isSoldOut ? '#ef4444' : '#4ade80'}; font-weight: 800; cursor: pointer;">
+                    <button class="btn-stock-toggle btn btn-sm" data-item-id="${esc(item.id)}" data-sold="${isSoldOut ? '1' : '0'}" style="font-size: 11px; padding: 6px 12px; border-radius: var(--radius-full); border: 1.5px solid ${isSoldOut ? '#ef4444' : '#22c55e'}; background: ${isSoldOut ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.15)'}; color: ${isSoldOut ? '#ef4444' : '#4ade80'}; font-weight: 800; cursor: pointer;">
                       ${isSoldOut ? '🔴 SOLD OUT' : '🟢 IN STOCK'}
                     </button>
                   </div>
@@ -693,7 +658,7 @@ export function renderMerchantPage(container, onNavigate) {
             <div>
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                 <div>
-                  <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 4px; color: white;">📊 Daily Revenue & Kitchen Performance: ${currentMerchant.name}</h2>
+                  <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 4px; color: white;">📊 Daily Revenue & Kitchen Performance: ${esc(currentMerchant.name)}</h2>
                   <p style="font-size: 13px; color: var(--clr-text-muted); margin: 0;">Real-time kitchen order tickets, gross GMV, and net settlement ledger</p>
                 </div>
                 <button class="btn btn-primary btn-sm" id="btn-export-settlement" style="background: #10b981; border: none; font-weight: 800; border-radius: var(--radius-full); padding: 8px 18px;">
@@ -705,25 +670,25 @@ export function renderMerchantPage(container, onNavigate) {
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 20px; border-radius: var(--radius-xl);">
                   <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Gross Food Revenue (GMV)</div>
-                  <div style="font-size: 26px; font-weight: 900; color: #4ade80; margin-top: 4px;">₹${(summary.grossRevenue || 0).toLocaleString()}</div>
+                  <div style="font-size: 26px; font-weight: 900; color: #4ade80; margin-top: 4px;">₹${esc((summary.grossRevenue || 0).toLocaleString())}</div>
                   <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 4px;">All ticket orders placed</div>
                 </div>
 
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 20px; border-radius: var(--radius-xl);">
                   <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Net Kitchen Payout (82%)</div>
-                  <div style="font-size: 26px; font-weight: 900; color: #38bdf8; margin-top: 4px;">₹${(summary.netPayout || 0).toLocaleString()}</div>
+                  <div style="font-size: 26px; font-weight: 900; color: #38bdf8; margin-top: 4px;">₹${esc((summary.netPayout || 0).toLocaleString())}</div>
                   <div style="font-size: 11px; color: #38bdf8; margin-top: 4px;">After 18% FoodDash platform fee</div>
                 </div>
 
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 20px; border-radius: var(--radius-xl);">
                   <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Kitchen Orders Completed</div>
-                  <div style="font-size: 26px; font-weight: 900; color: white; margin-top: 4px;">${summary.totalOrders || 0} Tickets</div>
+                  <div style="font-size: 26px; font-weight: 900; color: white; margin-top: 4px;">${esc(summary.totalOrders || 0)} Tickets</div>
                   <div style="font-size: 11px; color: #4ade80; margin-top: 4px;">99.4% Order fulfillment rate</div>
                 </div>
 
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 20px; border-radius: var(--radius-xl);">
                   <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Average Order Value (AOV)</div>
-                  <div style="font-size: 26px; font-weight: 900; color: #fbbf24; margin-top: 4px;">₹${summary.avgOrderValue || 0}</div>
+                  <div style="font-size: 26px; font-weight: 900; color: #fbbf24; margin-top: 4px;">₹${esc(summary.avgOrderValue || 0)}</div>
                   <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 4px;">Per customer cart size</div>
                 </div>
               </div>
@@ -744,8 +709,8 @@ export function renderMerchantPage(container, onNavigate) {
                     ]).map((dish, i) => `
                       <div>
                         <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px;">
-                          <span>${i + 1}. ${dish.name}</span>
-                          <span style="color: #4ade80;">${dish.count} orders (₹${dish.revenue})</span>
+                          <span>${i + 1}. ${esc(dish.name)}</span>
+                          <span style="color: #4ade80;">${esc(dish.count)} orders (₹${esc(dish.revenue)})</span>
                         </div>
                         <div style="background: rgba(255,255,255,0.06); height: 8px; border-radius: 99px; overflow: hidden;">
                           <div style="background: linear-gradient(90deg, #ef4444, #f97316); height: 100%; width: ${Math.min(100, Math.max(20, dish.count * 2.5))}%;"></div>
@@ -789,7 +754,7 @@ export function renderMerchantPage(container, onNavigate) {
       } else if (activeTab === 'add-dish') {
         pane.innerHTML = `
           <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-xl); padding: 32px; max-width: 680px; margin: 0 auto;">
-            <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 6px; color: white;">Add Dish to ${currentMerchant.name}</h2>
+            <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 6px; color: white;">Add Dish to ${esc(currentMerchant.name)}</h2>
             <p style="font-size: 13px; color: var(--clr-text-muted); margin: 0 0 24px;">New dish will immediately appear for customers ordering from your outlet.</p>
 
             <form id="new-dish-form" style="display: flex; flex-direction: column; gap: 18px;">

@@ -1,3 +1,4 @@
+import { esc } from './escapeHtml.js';
 import { playSwooshSound } from './soundEffects.js';
 
 export function flyItemToCart(sourceElementOrEvent, imageSrcOrIcon) {
@@ -51,9 +52,9 @@ export function flyItemToCart(sourceElementOrEvent, imageSrcOrIcon) {
   const isImage = typeof imageSrcOrIcon === 'string' && (imageSrcOrIcon.startsWith('/') || imageSrcOrIcon.startsWith('http') || imageSrcOrIcon.startsWith('data:'));
   
   if (isImage) {
-    flyer.innerHTML = `<img src="${imageSrcOrIcon}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" />`;
+    flyer.innerHTML = `<img src="${esc(imageSrcOrIcon)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" />`;
   } else {
-    flyer.innerHTML = `<div style="font-size: 32px; display: flex; align-items: center; justify-content: center; height: 100%;">${imageSrcOrIcon || '🍔'}</div>`;
+    flyer.innerHTML = `<div style="font-size: 32px; display: flex; align-items: center; justify-content: center; height: 100%;">${esc(imageSrcOrIcon || '🍔')}</div>`;
   }
 
   flyer.style.cssText = `

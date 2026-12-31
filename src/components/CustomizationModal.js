@@ -5,6 +5,7 @@ import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let modalOverlayEl = null;
 let currentItem = null;
@@ -174,13 +175,13 @@ function renderCustomizationView() {
         <button id="custom-close-btn" style="position: absolute; right: 16px; top: 16px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 50%; width: 34px; height: 34px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10;">✕</button>
         
         <div style="display: flex; gap: 16px; padding: 20px 24px; align-items: center;">
-          <img src="${foodImg}" alt="${currentItem.name}" style="width: 80px; height: 80px; border-radius: 12px; object-fit: cover; border: 2px solid var(--clr-border);" />
+          <img src="${esc(foodImg)}" alt="${esc(currentItem.name)}" style="width: 80px; height: 80px; border-radius: 12px; object-fit: cover; border: 2px solid var(--clr-border);" />
           <div style="flex: 1; padding-right: 28px;">
             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
               <span class="veg-indicator ${isVeg ? '' : 'nonveg'}"></span>
-              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--clr-text-muted);">${currentRestName}</span>
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--clr-text-muted);">${esc(currentRestName)}</span>
             </div>
-            <h3 style="font-size: 18px; font-weight: 800; color: white; margin: 0 0 4px;">${currentItem.name}</h3>
+            <h3 style="font-size: 18px; font-weight: 800; color: white; margin: 0 0 4px;">${esc(currentItem.name)}</h3>
             <div style="font-size: 13px; color: var(--clr-primary); font-weight: 700;">Base Price: ₹${basePrice}</div>
           </div>
         </div>

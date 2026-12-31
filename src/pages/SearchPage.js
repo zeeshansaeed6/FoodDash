@@ -4,6 +4,7 @@
 import { searchAll, restaurants } from '../data/restaurants.js';
 import { renderRestaurantCard } from '../components/RestaurantCard.js';
 import { renderFooter } from '../components/Footer.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function renderSearchPage(container, query, onNavigate) {
   container.innerHTML = '';
@@ -20,7 +21,7 @@ export function renderSearchPage(container, query, onNavigate) {
   wrapper.innerHTML = `
     <button class="back-btn" id="search-back-btn">← Back to Home</button>
     <h1 class="search-page__title">
-      Results for <span class="search-page__query">"${query}"</span>
+      Results for <span class="search-page__query">"${esc(query)}"</span>
     </h1>
     <p class="search-page__count">${totalResults} results found</p>
   `;

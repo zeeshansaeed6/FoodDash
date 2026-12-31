@@ -1,6 +1,7 @@
 // ============================================================
 // Toast Notification System
 // ============================================================
+import { esc } from '../utils/escapeHtml.js';
 
 const toasts = [];
 
@@ -15,8 +16,8 @@ export function showToast(message, icon = '✅', duration = 3000) {
   const toast = document.createElement('div');
   toast.className = 'toast';
   toast.innerHTML = `
-    <span class="toast__icon">${icon}</span>
-    <span class="toast__message">${message}</span>
+    <span class="toast__icon">${esc(icon)}</span>
+    <span class="toast__message">${esc(message)}</span>
     <button class="toast__close" aria-label="Close notification">×</button>
   `;
 

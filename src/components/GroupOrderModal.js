@@ -12,6 +12,7 @@ import {
 } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let modalOverlayEl = null;
 
@@ -170,9 +171,9 @@ function renderGroupOrderView() {
           <div>
             <div style="display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 11px; background: #00b4d8; color: #000; font-weight: 800; padding: 2px 8px; border-radius: 4px;">ROOM ACTIVE</span>
-              <span style="font-size: 12px; color: var(--clr-text-muted); font-weight: bold;">PIN: ${session.code}</span>
+              <span style="font-size: 12px; color: var(--clr-text-muted); font-weight: bold;">PIN: ${esc(session.code)}</span>
             </div>
-            <h3 style="font-size: 18px; font-weight: 800; color: white; margin: 4px 0 0;">${session.roomName}</h3>
+            <h3 style="font-size: 18px; font-weight: 800; color: white; margin: 4px 0 0;">${esc(session.roomName)}</h3>
           </div>
           <div style="text-align: right;">
             <div style="font-size: 11px; color: var(--clr-text-muted);">Grand Total</div>
@@ -205,7 +206,7 @@ function renderGroupOrderView() {
           <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;">
             ${session.participants.map(p => `
               <span style="background: rgba(0, 180, 216, 0.15); border: 1px solid rgba(0, 180, 216, 0.4); color: #00b4d8; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-full); display: flex; align-items: center; gap: 4px;">
-                👤 ${p}
+                👤 ${esc(p)}
               </span>
             `).join('')}
           </div>
@@ -229,7 +230,7 @@ function renderGroupOrderView() {
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 12px; padding: 14px;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div style="font-weight: 700; font-size: 14px; color: white; display: flex; align-items: center; gap: 6px;">
-                      <span>👤</span> ${p}
+                      <span>👤</span> ${esc(p)}
                     </div>
                     <div style="font-size: 15px; font-weight: 800; color: #00e676;">
                       Owes: ₹${info.totalDue}
@@ -240,8 +241,8 @@ function renderGroupOrderView() {
                     <div style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; display: flex; flex-direction: column; gap: 4px;">
                       ${info.items.map(it => `
                         <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--clr-text-muted);">
-                          <span>${it.qty}x ${it.name}</span>
-                          <span>₹${it.price}</span>
+                          <span>${esc(it.qty)}x ${esc(it.name)}</span>
+                          <span>₹${esc(it.price)}</span>
                         </div>
                       `).join('')}
                       ${session.splitMode !== 'equal' && info.shareOfFees > 0 ? `

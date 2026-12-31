@@ -2,6 +2,7 @@ import { showToast } from './Toast.js';
 import { queryAiFoodConcierge } from '../api/client.js';
 import { addToCart } from './CartState.js';
 import { getActiveDeliveryLocation } from './LocationModal.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let voiceModalEl = null;
 let speechRecognition = null;
@@ -243,7 +244,7 @@ export function openVoiceAssistantModal(onNavigate) {
     pane.innerHTML = `
       <div style="text-align: center; padding: 30px 10px; color: var(--clr-text-muted);">
         <div style="font-size: 32px; animation: spin 1s linear infinite; display: inline-block; margin-bottom: 8px;">✨</div>
-        <div style="font-size: 14px; font-weight: 700; color: white;">FoodDash AI is finding perfect dishes for "${query}"...</div>
+        <div style="font-size: 14px; font-weight: 700; color: white;">FoodDash AI is finding perfect dishes for "${esc(query)}"...</div>
       </div>
     `;
 
@@ -275,7 +276,7 @@ export function openVoiceAssistantModal(onNavigate) {
       <div style="background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: var(--radius-lg); padding: 14px 18px; margin-bottom: 18px; display: flex; gap: 12px; align-items: flex-start;">
         <span style="font-size: 22px;">🤖</span>
         <div style="font-size: 13px; line-height: 1.5; color: #c7d2fe; font-weight: 600;">
-          ${data.aiMessage}
+          ${esc(data.aiMessage)}
         </div>
       </div>
 
@@ -291,18 +292,18 @@ export function openVoiceAssistantModal(onNavigate) {
               <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span>${item.dish.isVeg ? '🥗' : '🍗'}</span>
-                  <span style="font-weight: 800; font-size: 14px; color: white;">${item.dish.name}</span>
+                  <span style="font-weight: 800; font-size: 14px; color: white;">${esc(item.dish.name)}</span>
                 </div>
-                <span style="font-size: 14px; font-weight: 900; color: #4ade80;">₹${item.dish.price}</span>
+                <span style="font-size: 14px; font-weight: 900; color: #4ade80;">₹${esc(item.dish.price)}</span>
               </div>
               <div style="font-size: 12px; color: var(--clr-text-muted); margin-bottom: 8px;">
-                🏪 <b>${item.restaurant.name}</b> • ⭐ ${item.restaurant.rating} • ⏱️ ${item.restaurant.deliveryTime}
+                🏪 <b>${esc(item.restaurant.name)}</b> • ⭐ ${esc(item.restaurant.rating)} • ⏱️ ${esc(item.restaurant.deliveryTime)}
               </div>
             </div>
 
             <div style="display: flex; gap: 8px; margin-top: 10px;">
               <button class="btn btn-primary btn-sm btn-ai-add-cart" data-idx="${idx}" style="flex: 1; background: linear-gradient(135deg, #10b981, #059669); border: none; font-weight: 800; font-size: 12px; border-radius: var(--radius-md); padding: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
-                <span>⚡</span> Add to Cart (₹${item.dish.price})
+                <span>⚡</span> Add to Cart (₹${esc(item.dish.price)})
               </button>
             </div>
           </div>

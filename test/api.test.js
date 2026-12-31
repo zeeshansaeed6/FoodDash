@@ -1,8 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../server/index.js';
+import { config } from '../server/config.js';
 
-describe('FoodDash Backend API Tests', () => {
+describe('FoodDash Backend API Tests (demo mode)', () => {
+  let otp;
+  let auth;
+
+  beforeAll(() => { config.demoMode = true; });
+  afterAll(() => { config.demoMode = false; });
+
   it('GET /api/locations should return list of cities', async () => {
     const res = await request(app).get('/api/locations');
     expect(res.statusCode).toEqual(200);
@@ -27,18 +34,20 @@ describe('FoodDash Backend API Tests', () => {
     
     expect(res.statusCode).toEqual(200);
     expect(res.body.success).toBe(true);
-    expect(res.body).toHaveProperty('message');
+    expect(res.body.devOtp).toMatch(/^\d{4}$/);
+    otp = res.body.devOtp;
   });
 
   it('POST /api/auth/verify-otp should authenticate user', async () => {
     const res = await request(app)
       .post('/api/auth/verify-otp')
-      .send({ phone: '9876543210', otp: '1234' }); // 1234 is the universal test OTP
+      .send({ phone: '9876543210', otp });
     
     expect(res.statusCode).toEqual(200);
     expect(res.body.success).toBe(true);
     expect(res.body.user).toHaveProperty('id');
     expect(res.body.user.phone).toBe('9876543210');
+    auth = { Authorization: `Bearer ${res.body.token}` };
   });
 
   it('POST /api/orders should create a new order', async () => {
@@ -52,6 +61,7 @@ describe('FoodDash Backend API Tests', () => {
     };
     const res = await request(app)
       .post('/api/orders')
+      .set(auth)
       .send(orderPayload);
     
     expect(res.statusCode).toEqual(201);
@@ -83,14 +93,14 @@ describe('FoodDash Backend API Tests', () => {
   });
 
   it('GET /api/orders/delivery/feed should return live orders for riders', async () => {
-    const res = await request(app).get('/api/orders/delivery/feed');
+    const res = await request(app).get('/api/orders/delivery/feed').set(auth);
     expect(res.statusCode).toEqual(200);
     expect(res.body.success).toBe(true);
     expect(Array.isArray(res.body.orders)).toBe(true);
   });
 
   it('GET /api/orders/merchant/all should return merchant kitchen orders', async () => {
-    const res = await request(app).get('/api/orders/merchant/all');
+    const res = await request(app).get('/api/orders/merchant/all').set(auth);
     expect(res.statusCode).toEqual(200);
     expect(res.body.success).toBe(true);
     expect(Array.isArray(res.body.orders)).toBe(true);

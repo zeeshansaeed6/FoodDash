@@ -57,7 +57,7 @@ export async function checkSession() {
 }
 
 // Common Fetch wrapper with auth header & JSON handling
-async function apiRequest(endpoint, options = {}) {
+export async function apiRequest(endpoint, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
@@ -95,10 +95,14 @@ export async function verifyOtp(phone, otp, name) {
   return data;
 }
 
-export async function loginWithGoogle(profile) {
+export async function fetchAuthConfig() {
+  return apiRequest('/auth/config');
+}
+
+export async function loginWithGoogle(credential) {
   const data = await apiRequest('/auth/google', {
     method: 'POST',
-    body: JSON.stringify(profile)
+    body: JSON.stringify({ credential })
   });
   if (data.success && data.token) {
     setAuthState(data.user, data.token);
@@ -106,15 +110,24 @@ export async function loginWithGoogle(profile) {
   return data;
 }
 
-export async function loginWithEmail(email, password) {
-  const data = await apiRequest('/auth/login', {
+// Signs in, or creates the account if there is none. The caller finishes with setAuthState,
+// which reloads the page, so a sign-up form can first use data.token for its own request.
+export async function signInOrRegister({ name, email, password }) {
+  const login = await apiRequest('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password })
   });
-  if (data.success && data.token) {
-    setAuthState(data.user, data.token);
-  }
-  return data;
+  if (login.success) return login;
+
+  const registration = await apiRequest('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, password })
+  });
+  return registration.success ? registration : login;
+}
+
+function withToken(token) {
+  return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 }
 
 export async function logoutUser() {
@@ -240,6 +253,10 @@ export async function sendDriverDeliveryAction(orderId, action, driverData = {})
   });
 }
 
+export async function fetchDeliveryFeed() {
+  return apiRequest('/orders/delivery/feed');
+}
+
 // ----------------- Table & Dine-in Reservation APIs -----------------
 export async function fetchRestaurantTables(restaurantId, date = '', timeSlot = '') {
   const query = new URLSearchParams();
@@ -256,12 +273,8 @@ export async function bookTableReservation(reservationPayload) {
   });
 }
 
-export async function fetchUserReservations(userId = '', phone = '') {
-  const query = new URLSearchParams();
-  if (userId) query.set('userId', userId);
-  if (phone) query.set('phone', phone);
-  const qStr = query.toString() ? `?${query.toString()}` : '';
-  return apiRequest(`/reservations/user${qStr}`);
+export async function fetchUserReservations() {
+  return apiRequest('/reservations/user');
 }
 
 export async function fetchRestaurantReservations(restaurantId) {
@@ -288,8 +301,9 @@ export async function fetchRegisteredDrivers(city = '') {
   return apiRequest(`/drivers${qs}`);
 }
 
-export async function registerDeliveryRider(riderPayload) {
+export async function registerDeliveryRider(riderPayload, token) {
   return apiRequest('/drivers/register', {
+    ...withToken(token),
     method: 'POST',
     body: JSON.stringify(riderPayload)
   });
@@ -306,18 +320,34 @@ export async function updateDriverDutyStatus(driverId, status) {
   });
 }
 
-export async function recordDriverPayout(driverId, amount = 60) {
-  return apiRequest(`/drivers/${driverId}/earnings`, {
+// ----------------- Restaurant Partner Operations & Analytics APIs -----------------
+export async function registerRestaurant(restaurantPayload, token) {
+  return apiRequest('/restaurants', {
+    ...withToken(token),
     method: 'POST',
-    body: JSON.stringify({ amount })
+    body: JSON.stringify(restaurantPayload)
   });
 }
 
-// ----------------- Restaurant Partner Operations & Analytics APIs -----------------
-export async function registerRestaurant(restaurantPayload) {
-  return apiRequest('/restaurants', {
+export async function fetchMyRestaurants() {
+  return apiRequest('/restaurants/merchant/all');
+}
+
+export async function fetchMerchantOrders() {
+  return apiRequest('/orders/merchant/all');
+}
+
+export async function updateOrderStatus(orderId, status, note) {
+  return apiRequest(`/orders/${orderId}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ status, note })
+  });
+}
+
+export async function addMenuItem(restaurantId, dish) {
+  return apiRequest(`/restaurants/${restaurantId}/menu`, {
     method: 'POST',
-    body: JSON.stringify(restaurantPayload)
+    body: JSON.stringify(dish)
   });
 }
 

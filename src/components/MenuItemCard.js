@@ -5,6 +5,7 @@ import { addToCart, removeFromCart, getItemQty, onCartChange } from './CartState
 import { openCustomizationModal } from './CustomizationModal.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { showToast } from './Toast.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function renderMenuItemCard(item, restaurantId, restaurantName) {
   const el = document.createElement('div');
@@ -23,22 +24,22 @@ export function renderMenuItemCard(item, restaurantId, restaurantName) {
         </div>
         <div class="menu-item__name">
           <span class="veg-indicator ${item.isVeg ? '' : 'nonveg'}"></span>
-          ${item.name}
+          ${esc(item.name)}
         </div>
-        <div class="menu-item__price">₹${item.price}</div>
-        <p class="menu-item__desc">${item.desc}</p>
+        <div class="menu-item__price">₹${esc(item.price)}</div>
+        <p class="menu-item__desc">${esc(item.desc)}</p>
       </div>
       <div class="menu-item__image-wrap">
-        <img class="menu-item__image" src="${foodImg}" alt="${item.name}" loading="lazy" />
+        <img class="menu-item__image" src="${esc(foodImg)}" alt="${esc(item.name)}" loading="lazy" />
         ${qty === 0 ? `
-          <button class="menu-item__add-btn" data-action="custom-add" aria-label="Customize and add ${item.name} to cart">
+          <button class="menu-item__add-btn" data-action="custom-add" aria-label="Customize and add ${esc(item.name)} to cart">
             ADD <span style="font-size: 10px; opacity: 0.8;">+</span>
           </button>
         ` : `
           <div class="menu-item__qty-controls">
-            <button class="menu-item__qty-btn" data-action="remove" aria-label="Remove one ${item.name}">−</button>
+            <button class="menu-item__qty-btn" data-action="remove" aria-label="Remove one ${esc(item.name)}">−</button>
             <span class="menu-item__qty-value">${qty}</span>
-            <button class="menu-item__qty-btn" data-action="add-more" aria-label="Add one more ${item.name}">+</button>
+            <button class="menu-item__qty-btn" data-action="add-more" aria-label="Add one more ${esc(item.name)}">+</button>
           </div>
         `}
         <div style="font-size: 10px; color: var(--clr-text-muted); text-align: center; margin-top: 3px; cursor: pointer;" class="customize-link" data-action="custom-add">

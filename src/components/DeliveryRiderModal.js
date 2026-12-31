@@ -3,6 +3,8 @@
 // ============================================================
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { fetchDeliveryFeed, sendDriverDeliveryAction } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let isOpen = false;
 let riderModalEl = null;
@@ -33,12 +35,8 @@ export function closeDeliveryRiderPortal() {
 }
 
 async function fetchRiderOrders() {
-  try {
-    const res = await fetch('/api/orders/delivery/feed').then(r => r.json());
-    return res.orders || [];
-  } catch (e) {
-    return [];
-  }
+  const res = await fetchDeliveryFeed();
+  return res.orders || [];
 }
 
 async function renderRiderContent() {
@@ -106,10 +104,10 @@ async function renderRiderContent() {
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
                     <div>
                       <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="font-family: monospace; font-weight: bold; color: var(--clr-primary-light); font-size: 14px;">#${order.id}</span>
-                        <span class="badge" style="background: ${getStatusColor(order.status)}; color: white; padding: 2px 8px; font-size: 11px;">${order.status.replace(/_/g, ' ').toUpperCase()}</span>
+                        <span style="font-family: monospace; font-weight: bold; color: var(--clr-primary-light); font-size: 14px;">#${esc(order.id)}</span>
+                        <span class="badge" style="background: ${getStatusColor(order.status)}; color: white; padding: 2px 8px; font-size: 11px;">${esc(order.status.replace(/_/g, ' ').toUpperCase())}</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">Placed ${new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                      <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">Placed ${esc(new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
                     </div>
                     <div style="text-align: right;">
                       <div style="font-size: 16px; font-weight: 800; color: hsl(140, 90%, 65%);">Earn ₹${Math.round(45 + (order.bill?.grandTotal || 200) * 0.08)}</div>
@@ -123,8 +121,8 @@ async function renderRiderContent() {
                     <div style="display: flex; gap: 12px; align-items: flex-start;">
                       <span style="font-size: 18px;">🏪</span>
                       <div style="flex: 1;">
-                        <div style="font-weight: bold; font-size: 13px; color: var(--clr-text);">PICKUP: ${order.restaurantName}</div>
-                        <div style="font-size: 11px; color: var(--clr-text-muted);">${order.items.length} items to collect (${order.items.map(i => `${i.qty}x ${i.name}`).join(', ')})</div>
+                        <div style="font-weight: bold; font-size: 13px; color: var(--clr-text);">PICKUP: ${esc(order.restaurantName)}</div>
+                        <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(order.items.length)} items to collect (${order.items.map(i => `${esc(i.qty)}x ${esc(i.name)}`).join(', ')})</div>
                       </div>
                     </div>
 
@@ -134,9 +132,9 @@ async function renderRiderContent() {
                     <div style="display: flex; gap: 12px; align-items: flex-start;">
                       <span style="font-size: 18px;">🏠</span>
                       <div style="flex: 1;">
-                        <div style="font-weight: bold; font-size: 13px; color: var(--clr-text);">DELIVER TO: ${order.userName || 'Customer'}</div>
-                        <div style="font-size: 11px; color: var(--clr-text-muted);">📍 ${order.deliveryAddress || 'Doorstep Address'}</div>
-                        <div style="font-size: 11px; color: #ffb74d; margin-top: 2px;">📝 Note: "${order.deliveryInstruction || 'Leave at door'}"</div>
+                        <div style="font-weight: bold; font-size: 13px; color: var(--clr-text);">DELIVER TO: ${esc(order.userName || 'Customer')}</div>
+                        <div style="font-size: 11px; color: var(--clr-text-muted);">📍 ${esc(order.deliveryAddress || 'Doorstep Address')}</div>
+                        <div style="font-size: 11px; color: #ffb74d; margin-top: 2px;">📝 Note: "${esc(order.deliveryInstruction || 'Leave at door')}"</div>
                       </div>
                     </div>
                   </div>
@@ -144,26 +142,26 @@ async function renderRiderContent() {
                   <!-- Rider Action Buttons -->
                   <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     ${order.status === 'confirmed' || order.status === 'preparing' ? `
-                      <button class="btn btn-primary btn-sm rider-action-btn" data-id="${order.id}" data-action="accept" style="flex: 1; min-width: 180px; background: linear-gradient(135deg, #00b09b, #96c93d); border: none; font-weight: bold;">
+                      <button class="btn btn-primary btn-sm rider-action-btn" data-id="${esc(order.id)}" data-action="accept" style="flex: 1; min-width: 180px; background: linear-gradient(135deg, #00b09b, #96c93d); border: none; font-weight: bold;">
                         ⚡ Accept Delivery Job
                       </button>
                     ` : ''}
 
                     ${order.status === 'rider_assigned' ? `
-                      <button class="btn btn-secondary btn-sm rider-action-btn" data-id="${order.id}" data-action="pickup" style="flex: 1; min-width: 180px; font-weight: bold;">
+                      <button class="btn btn-secondary btn-sm rider-action-btn" data-id="${esc(order.id)}" data-action="pickup" style="flex: 1; min-width: 180px; font-weight: bold;">
                         🛍️ Picked Up from Kitchen → Start Navigation
                       </button>
                     ` : ''}
 
                     ${order.status === 'out_for_delivery' ? `
-                      <button class="btn btn-primary btn-sm rider-action-btn" data-id="${order.id}" data-action="deliver" style="flex: 1; min-width: 180px; background: #00e676; border: none; color: black; font-weight: bold;">
-                        🏠 Mark Delivered (Collect ₹${order.bill?.grandTotal || 0})
+                      <button class="btn btn-primary btn-sm rider-action-btn" data-id="${esc(order.id)}" data-action="deliver" style="flex: 1; min-width: 180px; background: #00e676; border: none; color: black; font-weight: bold;">
+                        🏠 Mark Delivered (Collect ₹${esc(order.bill?.grandTotal || 0)})
                       </button>
                     ` : ''}
 
-                    <button class="btn btn-ghost btn-sm" onclick="window.open('https://maps.google.com/?q=${encodeURIComponent(order.deliveryAddress || 'Bangalore')}', '_blank')" style="border: 1px solid var(--clr-border);">
+                    <a class="btn btn-ghost btn-sm" href="https://maps.google.com/?q=${esc(encodeURIComponent(order.deliveryAddress || 'Bangalore'))}" target="_blank" rel="noopener" style="border: 1px solid var(--clr-border);">
                       🗺️ Open Navigation
-                    </button>
+                    </a>
                   </div>
 
                 </div>
@@ -178,8 +176,8 @@ async function renderRiderContent() {
             ${orders.filter(o => o.status === 'delivered').map(order => `
               <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 14px; display: flex; justify-content: space-between; align-items: center;">
                 <div>
-                  <div style="font-weight: bold; font-size: 13px;">✅ Order #${order.id} • ${order.restaurantName}</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">Delivered to ${order.userName || 'Customer'} at ${order.deliveryAddress}</div>
+                  <div style="font-weight: bold; font-size: 13px;">✅ Order #${esc(order.id)} • ${esc(order.restaurantName)}</div>
+                  <div style="font-size: 11px; color: var(--clr-text-muted);">Delivered to ${esc(order.userName || 'Customer')} at ${esc(order.deliveryAddress)}</div>
                 </div>
                 <div style="text-align: right;">
                   <div style="font-weight: bold; color: var(--clr-success); font-size: 14px;">+₹${Math.round(45 + (order.bill?.grandTotal || 200) * 0.08)}</div>
@@ -232,15 +230,7 @@ async function renderRiderContent() {
       btn.disabled = true;
 
       try {
-        const res = await fetch(`/api/orders/${id}/delivery-action`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action,
-            driverName: 'Ramesh Kumar',
-            driverPhone: '+91 98765 43210'
-          })
-        }).then(r => r.json());
+        const res = await sendDriverDeliveryAction(id, action);
 
         if (res.success) {
           sounds.playSuccess();
@@ -254,6 +244,9 @@ async function renderRiderContent() {
             showToast('Delivery job accepted! Proceed to restaurant kitchen 🏪', '⚡');
           }
           renderRiderContent();
+        } else {
+          btn.disabled = false;
+          showToast(res.message || 'Failed to update delivery action', '❌');
         }
       } catch (err) {
         showToast('Failed to update delivery action', '❌');

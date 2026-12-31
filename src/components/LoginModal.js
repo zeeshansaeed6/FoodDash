@@ -2,7 +2,7 @@
 // Login Modal Component (Real Google & Email & Phone Auth + UX Features)
 // ============================================================
 import { showToast } from './Toast.js';
-import { sendOtp, verifyOtp, loginWithGoogle, loginWithEmail, setAuthState, registerDeliveryRider, registerRestaurant } from '../api/client.js';
+import { sendOtp, verifyOtp, fetchAuthConfig, loginWithGoogle, signInOrRegister, setAuthState, registerDeliveryRider, registerRestaurant } from '../api/client.js';
 
 let isOpen = false;
 let currentPhone = '';
@@ -12,7 +12,7 @@ export function createLoginModal() {
   
   let role = 'customer';
   let title = 'Sign in to FoodDash';
-  let subtitle = 'Login with your real Google account, Email or Phone OTP';
+  let subtitle = 'Sign in, or create an account with your email';
   let logo = '🍔';
   let themeColor = 'var(--clr-primary)';
   let extraTabHtml = '';
@@ -41,6 +41,14 @@ export function createLoginModal() {
         <div class="login-modal__input-group">
           <label class="login-modal__label">Cuisines (comma separated)</label>
           <input type="text" class="login-modal__input" placeholder="e.g. Indian, Chinese" id="reg-rest-cuisines" required />
+        </div>
+        <div class="login-modal__input-group">
+          <label class="login-modal__label">Email Address</label>
+          <input type="email" class="login-modal__input" placeholder="yourname@domain.com" id="reg-rest-email" autocomplete="email" required />
+        </div>
+        <div class="login-modal__input-group">
+          <label class="login-modal__label">Password</label>
+          <input type="password" class="login-modal__input" placeholder="At least 6 characters" id="reg-rest-password" minlength="6" autocomplete="new-password" required />
         </div>
         <button type="submit" class="login-modal__submit" id="reg-rest-btn" style="background: ${themeColor};">
           Apply as Partner →
@@ -74,6 +82,14 @@ export function createLoginModal() {
           </div>
           <input type="hidden" id="reg-rider-vehicle" value="Electric Scooter" />
           <input type="hidden" id="reg-rider-avatar" value="🛵" />
+        </div>
+        <div class="login-modal__input-group">
+          <label class="login-modal__label">Email Address</label>
+          <input type="email" class="login-modal__input" placeholder="yourname@domain.com" id="reg-rider-email" autocomplete="email" required />
+        </div>
+        <div class="login-modal__input-group">
+          <label class="login-modal__label">Password</label>
+          <input type="password" class="login-modal__input" placeholder="At least 6 characters" id="reg-rider-password" minlength="6" autocomplete="new-password" required />
         </div>
         <button type="submit" class="login-modal__submit" id="reg-rider-btn" style="background: ${themeColor}; color: #000;">
           Register as Rider →
@@ -110,38 +126,17 @@ export function createLoginModal() {
       </div>
 
       <div class="login-modal__tabs" id="auth-tabs">
-        <button class="login-modal__tab active" data-tab="google">Google Account</button>
-        <button class="login-modal__tab" data-tab="email">Email / Password</button>
-        <button class="login-modal__tab" data-tab="phone">Phone OTP</button>
+        <button class="login-modal__tab active" data-tab="email">Email / Password</button>
+        <button class="login-modal__tab" data-tab="google" style="display: none;">Google Account</button>
+        <button class="login-modal__tab" data-tab="phone" style="display: none;">Phone OTP</button>
         ${extraTabHtml}
       </div>
 
-      <!-- Tab 1: Real Google Sign-In Form -->
-      <form class="login-modal__form" id="google-form">
-        <div style="background: rgba(66, 133, 244, 0.1); border: 1px solid rgba(66, 133, 244, 0.3); border-radius: var(--radius-md); padding: 12px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 24px;">🌐</span>
-          <div style="font-size: 12px; color: var(--clr-text-secondary);">
-            Enter your <b>real Gmail address</b> below to sign in with your own personal profile.
-          </div>
-        </div>
+      <!-- Google Sign-In: Google renders its own button here once it is configured -->
+      <div class="login-modal__form" id="google-form" style="display: none; align-items: center;"></div>
 
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Your Full Name</label>
-          <input type="text" class="login-modal__input" placeholder="e.g. Rahul Sharma" id="google-real-name" required />
-        </div>
-
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Your Gmail / Google Email</label>
-          <input type="email" class="login-modal__input" placeholder="e.g. rahul@gmail.com" id="google-real-email" required />
-        </div>
-
-        <button type="submit" class="login-modal__submit" id="google-submit-btn" style="background: #4285F4; display: flex; align-items: center; justify-content: center; gap: 8px;">
-          <span>🔵</span> Continue with Google →
-        </button>
-      </form>
-
-      <!-- Tab 2: Email & Password Form -->
-      <form class="login-modal__form" id="email-form" style="display: none;">
+      <!-- Tab 1: Email & Password Form -->
+      <form class="login-modal__form" id="email-form">
         <div class="login-modal__input-group">
           <label class="login-modal__label">Full Name (Optional)</label>
           <input type="text" class="login-modal__input" placeholder="Your name" id="email-name" />
@@ -180,12 +175,12 @@ export function createLoginModal() {
         <form class="login-modal__form" id="phone-step-2" style="display: none;">
           <div style="background: rgba(229, 57, 53, 0.12); border: 1px dashed var(--clr-primary); border-radius: var(--radius-md); padding: 10px; margin-bottom: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--clr-text-muted);">OTP sent to <b id="otp-phone-display" style="color: var(--clr-text);">+91</b></div>
-            <div style="font-size: 13px; font-weight: bold; color: var(--clr-primary-light); margin-top: 4px;" id="otp-banner-text">Test OTP: 1234</div>
+            <div style="font-size: 13px; font-weight: bold; color: var(--clr-primary-light); margin-top: 4px;" id="otp-banner-text"></div>
           </div>
 
           <div class="login-modal__input-group">
             <label class="login-modal__label">Enter 4-Digit OTP</label>
-            <input type="text" class="login-modal__input" placeholder="e.g. 1234" maxlength="6" id="login-otp-val" style="text-align: center; font-size: 1.2rem; letter-spacing: 6px; font-weight: bold;" required />
+            <input type="text" class="login-modal__input" placeholder="••••" maxlength="6" id="login-otp-val" style="text-align: center; font-size: 1.2rem; letter-spacing: 6px; font-weight: bold;" required />
           </div>
 
           <button type="submit" class="login-modal__submit" id="verify-otp-btn">
@@ -294,39 +289,7 @@ export function createLoginModal() {
     });
   });
 
-  // Real Google Login
-  overlay.querySelector('#google-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = overlay.querySelector('#google-real-name').value.trim();
-    const email = overlay.querySelector('#google-real-email').value.trim();
-
-    if (!email || !name) {
-      triggerShake(overlay.querySelector('#google-form'));
-      showToast('Please enter your name and email', '⚠️');
-      return;
-    }
-
-    const btn = overlay.querySelector('#google-submit-btn');
-    btn.disabled = true;
-    btn.innerHTML = `<span>Signing in with Google...</span>`;
-
-    const res = await loginWithGoogle({
-      name,
-      email,
-      avatar: role === 'partner' ? '🧑‍🍳' : (role === 'rider' ? '🛵' : '🧑‍💻')
-    });
-
-    btn.disabled = false;
-    btn.innerHTML = `<span>🔵</span> Continue with Google →`;
-
-    if (res.success) {
-      showToast(`Welcome, ${res.user.name}! Signed in via Google 🎉`, '✅', 3500);
-      closeLoginModal();
-    } else {
-      showToast(res.message || 'Google sign-in failed', '❌');
-      triggerShake(overlay.querySelector('#google-form'));
-    }
-  });
+  setUpOptionalSignIn(overlay);
 
   // Email login / registration
   overlay.querySelector('#email-form').addEventListener('submit', async (e) => {
@@ -344,26 +307,14 @@ export function createLoginModal() {
     btn.disabled = true;
     btn.textContent = 'Authenticating...';
 
-    // Try login first, if account not found, register automatically
-    let res = await loginWithEmail(email, password);
-    if (!res.success) {
-      const regRes = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password })
-      }).then(r => r.json());
-
-      if (regRes.success && regRes.token) {
-        setAuthState(regRes.user, regRes.token);
-        res = regRes;
-      }
-    }
+    const res = await signInOrRegister({ name, email, password });
 
     btn.disabled = false;
     btn.textContent = 'Sign In / Register →';
 
     if (res.success) {
-      showToast(`Welcome back, ${res.user.name}! 🎉`, '✅');
+      setAuthState(res.user, res.token);
+      showToast(`Welcome, ${res.user.name}! 🎉`, '✅');
       closeLoginModal();
     } else {
       showToast(res.message || 'Authentication error', '❌');
@@ -393,11 +344,11 @@ export function createLoginModal() {
     if (res.success) {
       currentPhone = res.phone;
       overlay.querySelector('#otp-phone-display').textContent = `+91-${currentPhone}`;
-      overlay.querySelector('#otp-banner-text').textContent = `Verification OTP: ${res.devOtp || '1234'}`;
+      overlay.querySelector('#otp-banner-text').textContent = res.devOtp ? `Demo mode OTP: ${res.devOtp}` : '';
       overlay.querySelector('#phone-step-1').style.display = 'none';
       overlay.querySelector('#phone-step-2').style.display = '';
       overlay.querySelector('#login-otp-val').value = res.devOtp || '';
-      showToast(`OTP sent! (Test OTP: ${res.devOtp || '1234'})`, '📱', 4000);
+      showToast('OTP sent!', '📱', 4000);
       overlay.querySelector('#login-otp-val').focus();
     } else {
       showToast(res.message || 'Failed to send OTP', '❌');
@@ -456,27 +407,18 @@ export function createLoginModal() {
       btn.disabled = true;
       btn.textContent = 'Applying...';
 
-      const res = await registerRestaurant({ name, cityName, cuisines });
-      
-      if (res.success) {
-        showToast('Restaurant registered successfully! Auto-logging you in...', '✅', 3000);
-        
-        // Auto-Login by creating a partner admin profile seamlessly
-        const regRes = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            name: `${name} Admin`, 
-            email: `admin@${name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}${Math.floor(Math.random()*1000)}.com`, 
-            password: 'password123' 
-          })
-        }).then(r => r.json());
+      const res = await registerWithAccount(
+        {
+          name,
+          email: overlay.querySelector('#reg-rest-email').value.trim(),
+          password: overlay.querySelector('#reg-rest-password').value
+        },
+        (token) => registerRestaurant({ name, cityName, cuisines }, token)
+      );
 
-        if (regRes.success && regRes.token) {
-          setAuthState(regRes.user, regRes.token);
-          closeLoginModal();
-          window.location.reload();
-        }
+      if (res.success) {
+        showToast('Restaurant registered successfully!', '✅', 3000);
+        closeLoginModal();
       } else {
         btn.disabled = false;
         btn.textContent = 'Apply as Partner →';
@@ -505,19 +447,15 @@ export function createLoginModal() {
       btn.disabled = true;
       btn.textContent = 'Registering...';
 
-      const res = await registerDeliveryRider({ name, phone, vehicleType, avatar });
-      
+      const email = overlay.querySelector('#reg-rider-email').value.trim();
+      const res = await registerWithAccount(
+        { name, email, password: overlay.querySelector('#reg-rider-password').value },
+        (token) => registerDeliveryRider({ name, phone, email, vehicleType, avatar }, token)
+      );
+
       if (res.success) {
-        showToast('Registered successfully! Auto-logging you in...', '✅', 3000);
-        
-        // Auto-Login via OTP logic silently
-        await sendOtp(phone);
-        const otpRes = await verifyOtp(phone, '1234', name);
-        
-        if (otpRes.success) {
-          closeLoginModal();
-          window.location.reload();
-        }
+        showToast('Registered successfully!', '✅', 3000);
+        closeLoginModal();
       } else {
         btn.disabled = false;
         btn.textContent = 'Register as Rider →';
@@ -534,13 +472,50 @@ export function createLoginModal() {
   });
 }
 
+// Creates the account (or signs in to it), then registers the restaurant or rider as its owner
+async function registerWithAccount(account, register) {
+  const auth = await signInOrRegister(account);
+  if (!auth.success) return auth;
+
+  const res = await register(auth.token);
+  if (res.success) setAuthState(auth.user, auth.token);
+  return res;
+}
+
+// Shows the Google and phone tabs only when the server supports them
+async function setUpOptionalSignIn(overlay) {
+  const { googleClientId, phoneOtp } = await fetchAuthConfig();
+  if (phoneOtp) overlay.querySelector('[data-tab="phone"]').style.display = '';
+  if (!googleClientId) return;
+
+  const script = document.createElement('script');
+  script.src = 'https://accounts.google.com/gsi/client';
+  script.onload = () => {
+    window.google.accounts.id.initialize({
+      client_id: googleClientId,
+      callback: async ({ credential }) => {
+        const res = await loginWithGoogle(credential);
+        if (res.success) {
+          showToast(`Welcome, ${res.user.name}! Signed in via Google 🎉`, '✅', 3500);
+          closeLoginModal();
+        } else {
+          showToast(res.message || 'Google sign-in failed', '❌');
+        }
+      }
+    });
+    window.google.accounts.id.renderButton(overlay.querySelector('#google-form'), { theme: 'filled_blue', size: 'large' });
+    overlay.querySelector('[data-tab="google"]').style.display = '';
+  };
+  document.head.appendChild(script);
+}
+
 export function openLoginModal() {
   isOpen = true;
   const overlay = document.getElementById('login-overlay');
   if (overlay) {
     overlay.classList.add('active');
     document.body.style.overflow = 'hidden';
-    overlay.querySelector('#google-real-name')?.focus();
+    overlay.querySelector('#login-email')?.focus();
   }
 }
 

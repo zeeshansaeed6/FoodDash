@@ -4,11 +4,27 @@
 import express from 'express';
 import { db } from '../db.js';
 import { optionalAuth, requireAuth } from '../middleware/authMiddleware.js';
+import { canManageRestaurant, canManageDriver, canViewOrder, forbidden } from '../access.js';
 
 const router = express.Router();
 
+const ORDER_STATUSES = ['confirmed', 'preparing', 'ready', 'rider_assigned', 'out_for_delivery', 'delivered', 'cancelled'];
+const CLOSED_STATUSES = ['delivered', 'cancelled'];
+const DELIVERY_PAYOUT = 60;
+
+// The rider profile the user is acting as: the one they name, or else their first
+function findOwnDriver(user, driverId) {
+  return db.getAllDrivers().find(d => canManageDriver(user, d) && (!driverId || d.id === driverId));
+}
+
+// What riders may see before they accept an order
+function hideCustomer(order) {
+  const { userId, userName, userPhone, userEmail, customerLocation, deliveryInstruction, ...rest } = order;
+  return { ...rest, deliveryAddress: 'Shown after you accept' };
+}
+
 // 1. Create New Order
-router.post('/', optionalAuth, (req, res) => {
+router.post('/', requireAuth, (req, res) => {
   const {
     restaurantId,
     restaurantName,
@@ -29,20 +45,15 @@ router.post('/', optionalAuth, (req, res) => {
     paymentMethod
   } = req.body;
 
-  if (!items || items.length === 0) {
+  if (!Array.isArray(items) || items.length === 0 || !items.every(i => i && typeof i === 'object')) {
     return res.status(400).json({ success: false, message: 'Cannot place empty order' });
   }
 
-  const userId = req.user ? req.user.id : (req.body.userId || `guest_${Date.now()}`);
-  const userName = req.user ? req.user.name : (req.body.userName || 'Valued Customer');
-  const userPhone = req.user ? req.user.phone : (req.body.userPhone || '+91 98765 00000');
-  const userEmail = req.user ? req.user.email : (req.body.userEmail || '');
-
   const order = db.createOrder({
-    userId,
-    userName,
-    userPhone,
-    userEmail,
+    userId: req.user.id,
+    userName: req.user.name,
+    userPhone: req.user.phone,
+    userEmail: req.user.email,
     restaurantId: restaurantId || 1,
     restaurantName: restaurantName || 'Spice Garden',
     restaurantAddress: restaurantAddress || '',
@@ -88,9 +99,9 @@ router.get('/', requireAuth, (req, res) => {
   });
 });
 
-// 3. Merchant: Get All Live Orders (For Restaurant Kitchen Dashboard)
-router.get('/merchant/all', (req, res) => {
-  const orders = db.getAllOrders();
+// 3. Merchant: Get Live Orders of the user's own restaurants (For Restaurant Kitchen Dashboard)
+router.get('/merchant/all', requireAuth, (req, res) => {
+  const orders = db.getAllOrders().filter(o => canManageRestaurant(req.user, o.restaurantId));
   res.json({
     success: true,
     count: orders.length,
@@ -99,12 +110,19 @@ router.get('/merchant/all', (req, res) => {
 });
 
 // 4. Merchant: Update Kitchen Order Status
-router.put('/:id/status', (req, res) => {
+router.put('/:id/status', requireAuth, (req, res) => {
   const { status, note } = req.body;
-  const updated = db.updateOrderStatus(req.params.id, status, note);
-  if (!updated) {
+  if (!ORDER_STATUSES.includes(status)) {
+    return res.status(400).json({ success: false, message: 'Unknown order status' });
+  }
+  const order = db.getOrderById(req.params.id);
+  if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  if (!canManageRestaurant(req.user, order.restaurantId)) {
+    return forbidden(res, 'You do not manage this restaurant.');
+  }
+  const updated = db.updateOrderStatus(order.id, status, note);
   res.json({
     success: true,
     message: `Order status updated to ${status}`,
@@ -113,44 +131,68 @@ router.put('/:id/status', (req, res) => {
 });
 
 // 5. Delivery Partner: Get Live Available Deliveries Feed
-router.get('/delivery/feed', (req, res) => {
-  const all = db.getAllOrders();
+// Open orders without customer details, plus the full details of the rider's own deliveries
+router.get('/delivery/feed', requireAuth, (req, res) => {
+  const ownIds = new Set(db.getAllDrivers().filter(d => canManageDriver(req.user, d)).map(d => d.id));
+  if (ownIds.size === 0) {
+    return forbidden(res, 'Register as a rider first.');
+  }
+
+  const orders = db.getAllOrders()
+    .filter(o => o.driverId ? ownIds.has(o.driverId) : !CLOSED_STATUSES.includes(o.status))
+    .map(o => o.driverId ? o : hideCustomer(o));
   res.json({
     success: true,
-    count: all.length,
-    orders: all
+    count: orders.length,
+    orders
   });
 });
 
 // 6. Delivery Partner: Accept / Pickup / Complete Delivery Action
-router.put('/:id/delivery-action', (req, res) => {
-  const { action, driverName, driverPhone } = req.body;
+router.put('/:id/delivery-action', requireAuth, (req, res) => {
+  const { action, driverId } = req.body;
   const order = db.getOrderById(req.params.id);
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  const driver = findOwnDriver(req.user, action === 'accept' ? driverId : order.driverId);
+  if (!driver) {
+    return forbidden(res, 'Register as a rider first.');
+  }
 
-  let newStatus = order.status;
-  let note = '';
+  let newStatus;
+  let note;
 
   if (action === 'accept') {
+    if (order.driverId || CLOSED_STATUSES.includes(order.status)) {
+      return res.status(409).json({ success: false, message: 'This order is no longer available' });
+    }
     newStatus = 'rider_assigned';
-    note = `Delivery accepted by partner ${driverName || 'Ramesh'}`;
+    note = `Delivery accepted by partner ${driver.name}`;
+    order.driverId = driver.id;
     order.driver = {
-      name: driverName || 'Ramesh Kumar',
-      phone: driverPhone || '+91 98765 43210',
-      rating: 4.9,
-      vehicle: 'Hero Electric (KA-01-FD-2026)'
+      name: driver.name,
+      phone: driver.phone,
+      rating: driver.rating,
+      vehicle: `${driver.vehicleType} (${driver.vehicleNumber})`
     };
+  } else if (order.driverId !== driver.id) {
+    return forbidden(res, 'This order is not assigned to you.');
+  } else if (order.status === 'cancelled' || order.driverPaid || (action === 'pickup' && order.status === 'delivered')) {
+    return res.status(409).json({ success: false, message: 'This delivery is already closed' });
   } else if (action === 'pickup') {
     newStatus = 'out_for_delivery';
     note = 'Order picked up from restaurant kitchen. On the way!';
   } else if (action === 'deliver') {
     newStatus = 'delivered';
     note = 'Order successfully delivered to customer doorstep!';
+    order.driverPaid = true;
+    db.addDriverEarnings(driver.id, DELIVERY_PAYOUT);
+  } else {
+    return res.status(400).json({ success: false, message: 'Unknown delivery action' });
   }
 
-  const updated = db.updateOrderStatus(req.params.id, newStatus, note);
+  const updated = db.updateOrderStatus(order.id, newStatus, note);
   res.json({
     success: true,
     message: note,
@@ -159,15 +201,19 @@ router.put('/:id/delivery-action', (req, res) => {
 });
 
 // 7. Delivery Partner: Broadcast Real-Time GPS Coordinates
-router.put('/:id/driver-location', (req, res) => {
+router.put('/:id/driver-location', requireAuth, (req, res) => {
   const { lat, lng, speed = 28, heading = 0 } = req.body;
-  if (!lat || !lng) {
+  if (![lat, lng, speed, heading].every(Number.isFinite)) {
     return res.status(400).json({ success: false, message: 'Missing lat/lng coordinates' });
   }
-  const updatedLocation = db.updateDriverLocation(req.params.id, { lat, lng, speed, heading });
-  if (!updatedLocation) {
+  const order = db.getOrderById(req.params.id);
+  if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  if (!order.driverId || !findOwnDriver(req.user, order.driverId)) {
+    return forbidden(res, 'This order is not assigned to you.');
+  }
+  const updatedLocation = db.updateDriverLocation(req.params.id, { lat, lng, speed, heading });
   res.json({
     success: true,
     message: 'Driver location updated in real-time',
@@ -176,11 +222,12 @@ router.put('/:id/driver-location', (req, res) => {
 });
 
 // 8. Live Order Tracking Status with High-Definition Real-Time Telemetry
-router.get('/:id/track', (req, res) => {
+router.get('/:id/track', requireAuth, (req, res) => {
   const order = db.getOrderById(req.params.id);
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  if (!canViewOrder(req.user, order)) return forbidden(res);
 
   // Calculate simulated progression based on elapsed time since order creation
   const elapsedSeconds = (Date.now() - new Date(order.createdAt).getTime()) / 1000;
@@ -284,11 +331,12 @@ router.get('/:id/track', (req, res) => {
 });
 
 // 9. Get Specific Order Details
-router.get('/:id', (req, res) => {
+router.get('/:id', requireAuth, (req, res) => {
   const order = db.getOrderById(req.params.id);
   if (!order) {
     return res.status(404).json({ success: false, message: 'Order not found' });
   }
+  if (!canViewOrder(req.user, order)) return forbidden(res);
   res.json({ success: true, order });
 });
 
@@ -339,24 +387,24 @@ router.post('/meta/promos/apply', (req, res) => {
 });
 
 // 9. AI Foodie Support Chatbot
-router.post('/support/chat', (req, res) => {
+router.post('/support/chat', optionalAuth, (req, res) => {
   const { message, activeOrderId } = req.body;
-  const q = (message || '').toLowerCase();
+  const q = String(message || '').toLowerCase();
+  const myOrders = req.user ? db.getOrdersByUser(req.user.id) : [];
 
   let reply = "Hello! I am your FoodDash Assistant. How can I help you today? You can ask about order status, refunds, delivery speed, or discounts!";
 
   if (q.includes('track') || q.includes('status') || q.includes('where is my order') || q.includes('order')) {
     if (activeOrderId) {
-      const ord = db.getOrderById(activeOrderId);
+      const ord = myOrders.find(o => o.id === activeOrderId);
       if (ord) {
         reply = `Order **${ord.id}** from **${ord.restaurantName}** is currently **${ord.status.toUpperCase()}**. Estimated delivery in ~${ord.estimatedDeliveryMins || 20} mins by driver ${ord.driver?.name || 'Ramesh'}.`;
       } else {
         reply = "You can view and track your live order progress under 'My Orders' in the profile menu!";
       }
     } else {
-      const all = db.getAllOrders();
-      if (all.length > 0) {
-        const latest = all[0];
+      if (myOrders.length > 0) {
+        const latest = myOrders[0];
         reply = `Your latest order **${latest.id}** is currently **${latest.status.toUpperCase()}**! Our delivery partner is on the way.`;
       } else {
         reply = "You don't have any active orders right now. Pick your favorite restaurant and place an order to track live!";

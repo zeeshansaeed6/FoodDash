@@ -3,6 +3,7 @@
 // ============================================================
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let reviewsModalEl = null;
 let currentRestaurantId = null;
@@ -56,7 +57,7 @@ async function renderReviewsContent() {
             ★ ${avg}
           </div>
           <div>
-            <h3 style="font-size: 18px; font-weight: bold; margin: 0; color: white;">${currentRestaurantName || 'Restaurant'} Reviews</h3>
+            <h3 style="font-size: 18px; font-weight: bold; margin: 0; color: white;">${esc(currentRestaurantName || 'Restaurant')} Reviews</h3>
             <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0;">Based on ${data.count || reviews.length} verified customer orders</p>
           </div>
         </div>
@@ -109,25 +110,25 @@ async function renderReviewsContent() {
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--clr-primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px;">
-                    ${rev.userName.charAt(0)}
+                    ${esc(rev.userName.charAt(0))}
                   </div>
                   <div>
-                    <div style="font-size: 13px; font-weight: bold;">${rev.userName}</div>
-                    <div style="font-size: 11px; color: var(--clr-text-muted);">${rev.date}</div>
+                    <div style="font-size: 13px; font-weight: bold;">${esc(rev.userName)}</div>
+                    <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(rev.date)}</div>
                   </div>
                 </div>
                 <div class="badge" style="background: var(--clr-success); color: white; font-size: 12px; padding: 3px 8px; border-radius: var(--radius-sm);">
-                  ★ ${rev.rating}
+                  ★ ${esc(rev.rating)}
                 </div>
               </div>
 
               <p style="font-size: 13px; color: var(--clr-text); line-height: 1.5; margin-bottom: 8px;">
-                ${rev.comment}
+                ${esc(rev.comment)}
               </p>
 
               ${(rev.dishes && rev.dishes.length > 0) ? `
                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                  ${rev.dishes.map(d => `<span class="badge" style="background: var(--clr-bg-elevated); font-size: 11px; padding: 3px 8px; border: 1px solid var(--clr-border);">🍲 ${d}</span>`).join('')}
+                  ${rev.dishes.map(d => `<span class="badge" style="background: var(--clr-bg-elevated); font-size: 11px; padding: 3px 8px; border: 1px solid var(--clr-border);">🍲 ${esc(d)}</span>`).join('')}
                 </div>
               ` : ''}
             </div>

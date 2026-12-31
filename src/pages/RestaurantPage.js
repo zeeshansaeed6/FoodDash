@@ -9,6 +9,7 @@ import { openReviewsModal } from '../components/ReviewsModal.js';
 import { openTableBookingModal } from '../components/TableBookingModal.js';
 import { getRestaurantCoverImage } from '../utils/foodImages.js';
 import { getRestaurantLogo } from '../utils/restaurantLogos.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function renderRestaurantPage(container, restaurantId, onNavigate) {
   container.innerHTML = `
@@ -43,7 +44,7 @@ export function renderRestaurantPage(container, restaurantId, onNavigate) {
       container.innerHTML = `
         <div class="container" style="padding-top: 120px; text-align: center;">
           <h2>Error displaying menu</h2>
-          <p style="color: var(--clr-text-muted); margin: 8px 0 16px;">${renderErr.message}</p>
+          <p style="color: var(--clr-text-muted); margin: 8px 0 16px;">${esc(renderErr.message)}</p>
           <button class="btn btn-primary" id="rest-err-back">Go to Home</button>
         </div>
       `;
@@ -54,7 +55,7 @@ export function renderRestaurantPage(container, restaurantId, onNavigate) {
     container.innerHTML = `
       <div class="container" style="padding-top: 120px; text-align: center;">
         <h2>Error loading restaurant</h2>
-        <p style="color: var(--clr-text-muted); margin: 8px 0 16px;">${err.message || 'Please check your connection and try again.'}</p>
+        <p style="color: var(--clr-text-muted); margin: 8px 0 16px;">${esc(err.message || 'Please check your connection and try again.')}</p>
         <button class="btn btn-primary" id="rest-error-back">Go to Home</button>
       </div>
     `;
@@ -81,7 +82,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
   // Banner
   page.innerHTML = `
     <div class="restaurant-banner">
-      <img class="restaurant-banner__image" src="${bannerImg}" alt="${restaurant.name}" />
+      <img class="restaurant-banner__image" src="${esc(bannerImg)}" alt="${esc(restaurant.name)}" />
       <div class="restaurant-banner__overlay"></div>
     </div>
   `;
@@ -93,7 +94,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
     <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0 6px;">
       <button class="back-btn" id="rest-back-btn" style="margin: 0;">← Back to restaurants</button>
       <div style="font-size: 12px; color: var(--clr-text-muted);">
-        Home / ${restaurant.city || 'Bangalore'} / ${(restaurant.cuisines && restaurant.cuisines[0]) || 'Food'} / <span style="color: var(--clr-text); font-weight: 500;">${restaurant.name}</span>
+        Home / ${esc(restaurant.city || 'Bangalore')} / ${esc((restaurant.cuisines && restaurant.cuisines[0]) || 'Food')} / <span style="color: var(--clr-text); font-weight: 500;">${esc(restaurant.name)}</span>
       </div>
     </div>
 
@@ -104,19 +105,19 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
           <!-- Brand Logo Avatar -->
           <div style="width: 64px; height: 64px; border-radius: 50%; background: ${brand.bgColor}; border: 3px solid white; box-shadow: 0 4px 18px rgba(0,0,0,0.5), 0 0 15px rgba(255,107,0,0.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
             ${brand.logoUrl ? `
-              <img src="${brand.logoUrl}" alt="${brand.name} Logo" style="width: 80%; height: 80%; object-fit: contain;" />
+              <img src="${esc(brand.logoUrl)}" alt="${esc(brand.name)} Logo" style="width: 80%; height: 80%; object-fit: contain;" />
             ` : `
-              <span style="font-size: 20px; font-weight: 900; color: ${brand.color};">${brand.initials}</span>
+              <span style="font-size: 20px; font-weight: 900; color: ${brand.color};">${esc(brand.initials)}</span>
             `}
           </div>
 
           <div>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <h1 class="restaurant-header__name" style="margin: 0;">${restaurant.name}</h1>
+              <h1 class="restaurant-header__name" style="margin: 0;">${esc(restaurant.name)}</h1>
               ${brand.isKnownBrand ? `<span style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800;">✓ OFFICIAL OUTLET</span>` : ''}
             </div>
-            <p class="restaurant-header__cuisines">${(restaurant.cuisines || []).join(' • ')}</p>
-            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 4px 0 0;">📍 ${restaurant.address || ''}</p>
+            <p class="restaurant-header__cuisines">${esc((restaurant.cuisines || []).join(' • '))}</p>
+            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 4px 0 0;">📍 ${esc(restaurant.address || '')}</p>
           </div>
         </div>
 
@@ -126,7 +127,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
             <span>Book Table & Dine-in</span>
           </button>
           <button id="open-rest-reviews-btn" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-md); cursor: pointer;" title="Read and write customer reviews">
-            <span style="background: var(--clr-success); color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 13px;">★ ${restaurant.rating}</span>
+            <span style="background: var(--clr-success); color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 13px;">★ ${esc(restaurant.rating)}</span>
             <span style="font-size: 12px;">Reviews & Rating 💬</span>
           </button>
         </div>
@@ -135,7 +136,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
       <div class="restaurant-header__meta">
         <span class="restaurant-header__meta-item">
           <span class="restaurant-header__meta-icon">⚡</span>
-          ${restaurant.deliveryTime} (Delivery)
+          ${esc(restaurant.deliveryTime)} (Delivery)
         </span>
         <span class="restaurant-header__meta-item">
           <span class="restaurant-header__meta-icon">🪑</span>
@@ -143,11 +144,11 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
         </span>
         <span class="restaurant-header__meta-item">
           <span class="restaurant-header__meta-icon">📍</span>
-          ${restaurant.distance} from you
+          ${esc(restaurant.distance)} from you
         </span>
         <span class="restaurant-header__meta-item">
           <span class="restaurant-header__meta-icon">💰</span>
-          ₹${restaurant.priceForTwo} for two
+          ₹${esc(restaurant.priceForTwo)} for two
         </span>
       </div>
 
@@ -156,7 +157,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 20px;">🍷</span>
           <div>
-            <div style="font-size: 13px; font-weight: 700; color: white;">Planning to dine at ${restaurant.name}?</div>
+            <div style="font-size: 13px; font-weight: 700; color: white;">Planning to dine at ${esc(restaurant.name)}?</div>
             <div style="font-size: 11px; color: var(--clr-text-muted);">Reserve window booths, choose live seats & pre-order chef specials with zero queue wait.</div>
           </div>
         </div>
@@ -167,7 +168,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
 
       ${restaurant.offer ? `
         <div class="restaurant-header__offer-strip">
-          <div class="restaurant-offer-tag">🏷️ ${restaurant.offer}</div>
+          <div class="restaurant-offer-tag">🏷️ ${esc(restaurant.offer)}</div>
           <div class="restaurant-offer-tag">🏷️ Free delivery above ₹199</div>
           <div class="restaurant-offer-tag">💳 Flat ₹50 cashback on UPI</div>
         </div>
@@ -205,8 +206,8 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
   menuNavContainer.innerHTML = `
     <div class="menu-nav__list" id="menu-nav-list">
       ${menuCategories.map((cat, i) => `
-        <button class="menu-nav__item ${i === 0 ? 'active' : ''}" data-section="${cat}" id="menu-nav-${cat.replace(/\s+/g, '-')}">
-          ${cat} (${(restaurant.menu[cat] || []).length})
+        <button class="menu-nav__item ${i === 0 ? 'active' : ''}" data-section="${esc(cat)}" id="menu-nav-${esc(cat.replace(/\s+/g, '-'))}">
+          ${esc(cat)} (${esc((restaurant.menu[cat] || []).length)})
         </button>
       `).join('')}
     </div>
@@ -247,7 +248,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
 
         section.innerHTML = `
           <h2 class="menu-section__title">
-            ${cat}
+            ${esc(cat)}
             <span class="menu-section__count">(${items.length} items)</span>
           </h2>
           <div class="menu-section__divider"></div>
