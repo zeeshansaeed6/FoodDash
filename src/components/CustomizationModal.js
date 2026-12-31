@@ -1,5 +1,5 @@
 // ============================================================
-// Dish Customization & Nutrition Modal ("Build Your Dish")
+// Choose how you want a dish
 // ============================================================
 import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
@@ -14,6 +14,8 @@ import {
   sizePrice,
   priceCustomization
 } from '../../shared/pricing.js';
+import { dialogHtml } from '../utils/dialog.js';
+import { icon } from '../utils/icons.js';
 
 let modalOverlayEl = null;
 let currentItem = null;
@@ -56,30 +58,24 @@ function renderCustomizationView() {
   let selectedSize = 'Regular';
   let selectedStyle = 'Classic Traditional';
   let stylePrice = 0;
-  let selectedSpice = 'Medium Balanced 🟡';
+  let selectedSpice = 'Medium Balanced';
   const selectedDips = new Set();
   const selectedAddons = new Set();
   const cookingPreferences = new Set();
-  let specialInstructions = '';
 
   const sizeOptions = SIZE_OPTIONS.map(size => ({ ...size, price: sizePrice(basePrice, size) }));
 
   const spiceOptions = [
-    { label: 'Zero Spice 🟢', desc: 'Aromatic & mild, no chili heat' },
-    { label: 'Mild Aromatic 🌿', desc: 'Subtle warmth with garden herbs' },
-    { label: 'Medium Balanced 🟡', desc: 'Balanced signature house spice' },
-    { label: 'Fiery Hot 🌶️🔥', desc: 'Authentic chili kick for spice lovers' },
-    { label: 'Ghost Pepper 💀', desc: 'Extreme fiery heat experience' }
+    { value: 'Zero Spice', label: 'None' },
+    { value: 'Mild Aromatic', label: 'Mild' },
+    { value: 'Medium Balanced', label: 'Medium' },
+    { value: 'Fiery Hot', label: 'Hot' },
+    { value: 'Ghost Pepper', label: 'Very hot' }
   ];
 
   const addonOptions = addonOptionsFor(isVeg);
 
-  const cookingToggles = [
-    { id: 'low-oil', label: '🥗 Less Oil & Light Salt' },
-    { id: 'extra-crispy', label: '🔥 Extra Crispy / Well Done' },
-    { id: 'no-onion-garlic', label: '🧄 Jain Style / No Onion-Garlic' },
-    { id: 'eco-cutlery', label: '🌱 Don’t Send Plastic Cutlery' }
-  ];
+  const cookingToggles = ['Less oil and salt', 'Extra crispy', 'No onion or garlic', 'No plastic cutlery'];
 
   function calculateTotals() {
     let addonsTotal = 0;
@@ -135,280 +131,97 @@ function renderCustomizationView() {
   function updateUI() {
     const { totalPrice, macros } = calculateTotals();
 
-    const priceBtn = modalOverlayEl.querySelector('#custom-add-btn');
-    if (priceBtn) {
-      priceBtn.innerHTML = `Add to Order • ₹${totalPrice}`;
-    }
-
-    const kcalEl = modalOverlayEl.querySelector('#macro-kcal');
-    const protEl = modalOverlayEl.querySelector('#macro-prot');
-    const carbEl = modalOverlayEl.querySelector('#macro-carb');
-    const fatsEl = modalOverlayEl.querySelector('#macro-fats');
-
-    if (kcalEl) kcalEl.textContent = `${macros.calories} kcal`;
-    if (protEl) protEl.textContent = `${macros.protein}g`;
-    if (carbEl) carbEl.textContent = `${macros.carbs}g`;
-    if (fatsEl) fatsEl.textContent = `${macros.fats}g`;
+    modalOverlayEl.querySelector('#custom-add-btn').textContent = `Add to cart, ₹${totalPrice}`;
+    modalOverlayEl.querySelector('#custom-macros').textContent =
+      `Roughly ${macros.calories} kcal, with ${macros.protein} g protein, ${macros.carbs} g carbs and ${macros.fats} g fat`;
   }
 
   const foodImg = (currentItem.image && !currentItem.image.includes('/images/rest')) ? currentItem.image : getFoodImage(currentItem.name, '', isVeg);
 
-  modalOverlayEl.innerHTML = `
-    <div class="login-modal custom-builder-modal" style="max-width: 600px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; padding: 0;">
-      <!-- Hero Header -->
-      <div style="position: relative; background: linear-gradient(135deg, #1b202c 0%, #11141c 100%); border-bottom: 1px solid var(--clr-border);">
-        <button id="custom-close-btn" style="position: absolute; right: 16px; top: 16px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 50%; width: 34px; height: 34px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10;">✕</button>
-        
-        <div style="display: flex; gap: 16px; padding: 20px 24px; align-items: center;">
-          <img src="${esc(foodImg)}" alt="${esc(currentItem.name)}" style="width: 80px; height: 80px; border-radius: 12px; object-fit: cover; border: 2px solid var(--clr-border);" />
-          <div style="flex: 1; padding-right: 28px;">
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
-              <span class="veg-indicator ${isVeg ? '' : 'nonveg'}"></span>
-              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--clr-text-muted);">${esc(currentRestName)}</span>
-            </div>
-            <h3 style="font-size: 18px; font-weight: 800; color: white; margin: 0 0 4px;">${esc(currentItem.name)}</h3>
-            <div style="font-size: 13px; color: var(--clr-primary); font-weight: 700;">Base Price: ₹${basePrice}</div>
-          </div>
-        </div>
-
-        <!-- Live Dynamic Macro Counter Bar -->
-        <div style="background: rgba(0,0,0,0.35); border-top: 1px solid var(--clr-border); padding: 8px 24px; display: flex; justify-content: space-around; font-size: 12px;">
-          <div style="text-align: center;"><span style="color: var(--clr-text-muted);">⚡ Energy:</span> <b id="macro-kcal" style="color: #ffb703;">0 kcal</b></div>
-          <div style="text-align: center;"><span style="color: var(--clr-text-muted);">💪 Protein:</span> <b id="macro-prot" style="color: #00e676;">0g</b></div>
-          <div style="text-align: center;"><span style="color: var(--clr-text-muted);">🌾 Carbs:</span> <b id="macro-carb" style="color: #00b4d8;">0g</b></div>
-          <div style="text-align: center;"><span style="color: var(--clr-text-muted);">🥑 Fats:</span> <b id="macro-fats" style="color: #e0aaff;">0g</b></div>
-        </div>
-      </div>
-
-      <!-- Scrollable Customizer Body -->
-      <div style="flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 20px;">
-        
-        <!-- Step 1: Portion Size -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px; display: flex; justify-content: space-between;">
-            <span>1. Choose Portion Size</span>
-            <span style="font-size: 11px; color: var(--clr-primary); background: rgba(255,71,87,0.1); padding: 2px 8px; border-radius: 4px;">Required</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            ${sizeOptions.map((s, idx) => `
-              <label class="custom-option-card ${idx === 1 ? 'selected' : ''}" data-size-idx="${idx}" style="display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="radio" name="custom-size" value="${s.label}" ${idx === 1 ? 'checked' : ''} style="accent-color: var(--clr-primary);" />
-                    <span style="font-weight: 700; font-size: 13px; color: white;">${s.label}</span>
-                  </div>
-                  <span style="font-weight: 700; font-size: 12px; color: ${s.price > 0 ? 'var(--clr-primary)' : 'var(--clr-text-muted)'};">
-                    ${s.price > 0 ? `+₹${s.price}` : s.price < 0 ? `-₹${Math.abs(s.price)}` : 'Included'}
-                  </span>
-                </div>
-                <div style="font-size: 11px; color: var(--clr-text-muted); padding-left: 24px;">${s.desc}</div>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Step 2: Base / Style -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px; display: flex; justify-content: space-between;">
-            <span>2. Crust & Preparation Style</span>
-            <span style="font-size: 11px; color: var(--clr-text-muted);">Select 1</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            ${styleOptions.map((st, idx) => `
-              <label class="custom-style-card ${idx === 0 ? 'selected' : ''}" data-style-idx="${idx}" style="display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="radio" name="custom-style" value="${st.label}" ${idx === 0 ? 'checked' : ''} style="accent-color: var(--clr-primary);" />
-                    <span style="font-weight: 700; font-size: 13px; color: white;">${st.label}</span>
-                  </div>
-                  <span style="font-weight: 700; font-size: 12px; color: ${st.price > 0 ? 'var(--clr-primary)' : 'var(--clr-text-muted)'};">
-                    ${st.price > 0 ? `+₹${st.price}` : 'Included'}
-                  </span>
-                </div>
-                <div style="font-size: 11px; color: var(--clr-text-muted); padding-left: 24px;">${st.desc}</div>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Step 3: Spice Level -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px;">
-            3. Spice & Heat Level
-          </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px;">
-            ${spiceOptions.map(sp => `
-              <label class="custom-spice-chip ${sp.label.includes('Medium') ? 'selected' : ''}" data-spice="${sp.label}" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 6px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                <input type="radio" name="custom-spice" value="${sp.label}" ${sp.label.includes('Medium') ? 'checked' : ''} style="display: none;" />
-                <span style="font-size: 12px; font-weight: 700; color: white;">${sp.label}</span>
-                <span style="font-size: 10px; color: var(--clr-text-muted); margin-top: 2px;">${sp.desc.split(',')[0]}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Step 4: Dips & Sauces -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px; display: flex; justify-content: space-between;">
-            <span>4. Gourmet Artisanal Dips & Sauces</span>
-            <span style="font-size: 11px; color: var(--clr-text-muted);">Optional (Choose any)</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            ${dipOptions.map(dip => `
-              <label class="custom-dip-row" data-dip-id="${dip.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <input type="checkbox" name="custom-dip" value="${dip.id}" style="accent-color: var(--clr-primary);" />
-                  <div>
-                    <div style="font-weight: 600; font-size: 12px; color: white;">${dip.icon} ${dip.name}</div>
-                    <div style="font-size: 10px; color: var(--clr-text-muted);">+${dip.kcal} kcal</div>
-                  </div>
-                </div>
-                <div style="font-weight: 700; font-size: 12px; color: var(--clr-primary);">+₹${dip.price}</div>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Step 5: Add-ons & Extras -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px; display: flex; justify-content: space-between;">
-            <span>5. Extra Toppings & Sides</span>
-            <span style="font-size: 11px; color: var(--clr-text-muted);">Optional</span>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            ${addonOptions.map(addon => `
-              <label class="custom-addon-row" data-addon-id="${addon.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <input type="checkbox" name="custom-addon" value="${addon.id}" style="accent-color: var(--clr-primary); width: 16px; height: 16px;" />
-                  <div>
-                    <div style="font-weight: 600; font-size: 13px; color: white;">${addon.name}</div>
-                    <div style="font-size: 11px; color: var(--clr-text-muted);">+${addon.kcal} kcal • +${addon.protein}g protein</div>
-                  </div>
-                </div>
-                <div style="font-weight: 700; font-size: 13px; color: var(--clr-primary);">+₹${addon.price}</div>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Step 6: Cooking & Prep Preferences -->
-        <div>
-          <div style="font-size: 14px; font-weight: 700; color: white; margin-bottom: 8px;">
-            6. Cooking & Chef Preferences
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
-            ${cookingToggles.map(t => `
-              <label class="custom-pref-chip" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer; font-size: 12px; color: white;">
-                <input type="checkbox" name="custom-cook-pref" value="${t.label}" style="accent-color: var(--clr-primary);" />
-                <span>${t.label}</span>
-              </label>
-            `).join('')}
-          </div>
-          <input 
-            type="text" 
-            id="custom-instructions" 
-            placeholder="Special instructions (e.g. Extra napkins, no cilantro, pack gravy separately)..." 
-            class="login-modal__input" 
-            style="font-size: 13px; padding: 10px 14px;"
-            maxlength="150"
-          />
-        </div>
-
-      </div>
-
-      <!-- Footer Action -->
-      <div style="padding: 16px 24px; background: var(--clr-bg-elevated); border-top: 1px solid var(--clr-border); display: flex; align-items: center; justify-content: space-between; gap: 16px;">
-        <button class="btn btn-secondary" id="custom-cancel-btn" style="padding: 10px 18px;">Cancel</button>
-        <button class="btn btn-primary" id="custom-add-btn" style="flex: 1; padding: 12px 20px; font-weight: 700; font-size: 14px; border-radius: 10px; box-shadow: 0 4px 16px rgba(255, 71, 87, 0.4);">
-          Add to Order • ₹${basePrice}
-        </button>
-      </div>
-    </div>
+  const priceText = (price) => price ? `${price > 0 ? '+' : '−'}₹${Math.abs(price)}` : '';
+  const option = ({ type, name, value, label, desc = '', price = 0, checked = false }) => `
+    <label class="option">
+      <input type="${type}" name="${name}" value="${value}" ${checked ? 'checked' : ''} />
+      <span><b>${label}</b>${desc ? `<small>${desc}</small>` : ''}</span>
+      <span class="option__price">${priceText(price)}</span>
+    </label>
   `;
+  const group = (title, options, className = '') => `
+    <fieldset>
+      <legend class="dialog__label">${title}</legend>
+      <div class="options ${className}">${options}</div>
+    </fieldset>
+  `;
+
+  modalOverlayEl.innerHTML = dialogHtml({
+    title: esc(currentItem.name),
+    subtitle: `${esc(currentRestName)}, ₹${basePrice}`,
+    closeId: 'custom-close-btn',
+    width: 640,
+    className: 'dish-builder',
+    body: `
+      <img class="dish-builder__photo" src="${esc(foodImg)}" data-food="${esc(currentItem.name)}" alt="" />
+
+      ${group('How much?', sizeOptions.map(s => option({
+        type: 'radio', name: 'custom-size', value: s.label, label: s.label.replace(/ \(.*\)/, ''), desc: s.desc, price: s.price, checked: s.label === selectedSize
+      })).join(''))}
+
+      ${group('How should we make it?', styleOptions.map(s => option({
+        type: 'radio', name: 'custom-style', value: s.label, label: s.label, desc: s.desc, price: s.price, checked: s.label === selectedStyle
+      })).join(''))}
+
+      ${group('How spicy?', spiceOptions.map(s => `
+        <label class="segment"><input type="radio" name="custom-spice" value="${s.value}" ${s.value === selectedSpice ? 'checked' : ''} /><span>${s.label}</span></label>
+      `).join(''), 'options--row')}
+
+      ${group('Add a dip', dipOptions.map(d => option({
+        type: 'checkbox', name: 'custom-dip', value: d.id, label: d.name, price: d.price
+      })).join(''))}
+
+      ${group('Add something extra', addonOptions.map(a => option({
+        type: 'checkbox', name: 'custom-addon', value: a.id, label: a.name, price: a.price
+      })).join(''))}
+
+      ${group('For the kitchen', cookingToggles.map(label => option({
+        type: 'checkbox', name: 'custom-cook-pref', value: label, label
+      })).join(''))}
+
+      <div class="login-modal__input-group">
+        <label class="login-modal__label" for="custom-instructions">Anything else?</label>
+        <input type="text" id="custom-instructions" placeholder="Pack the gravy separately" class="login-modal__input" maxlength="150" />
+      </div>
+
+      <p id="custom-macros"></p>
+    `,
+    footer: '<button class="btn btn-primary btn-lg" id="custom-add-btn"></button>'
+  });
 
   // Attach Event Listeners
   modalOverlayEl.querySelector('#custom-close-btn').addEventListener('click', closeCustomizationModal);
-  modalOverlayEl.querySelector('#custom-cancel-btn').addEventListener('click', closeCustomizationModal);
 
-  // Size changes
-  modalOverlayEl.querySelectorAll('input[name="custom-size"]').forEach((radio, i) => {
-    radio.addEventListener('change', () => {
-      selectedSize = radio.value;
-      modalOverlayEl.querySelectorAll('.custom-option-card').forEach((card, idx) => {
-        card.classList.toggle('selected', idx === i);
-      });
+  const onChange = (name, handler) => modalOverlayEl.querySelectorAll(`input[name="${name}"]`).forEach((input, i) => {
+    input.addEventListener('change', () => {
+      handler(input, i);
       updateUI();
     });
   });
+  const toggle = (set) => (input) => input.checked ? set.add(input.value) : set.delete(input.value);
 
-  // Style changes
-  modalOverlayEl.querySelectorAll('input[name="custom-style"]').forEach((radio, i) => {
-    radio.addEventListener('change', () => {
-      selectedStyle = radio.value;
-      stylePrice = styleOptions[i].price;
-      modalOverlayEl.querySelectorAll('.custom-style-card').forEach((card, idx) => {
-        card.classList.toggle('selected', idx === i);
-      });
-      updateUI();
-    });
+  onChange('custom-size', (input) => { selectedSize = input.value; });
+  onChange('custom-style', (input, i) => {
+    selectedStyle = input.value;
+    stylePrice = styleOptions[i].price;
   });
-
-  // Spice changes
-  modalOverlayEl.querySelectorAll('.custom-spice-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      modalOverlayEl.querySelectorAll('.custom-spice-chip').forEach(c => c.classList.remove('selected'));
-      chip.classList.add('selected');
-      const radio = chip.querySelector('input');
-      if (radio) {
-        radio.checked = true;
-        selectedSpice = radio.value;
-      }
-      updateUI();
-    });
-  });
-
-  // Dips changes
-  modalOverlayEl.querySelectorAll('input[name="custom-dip"]').forEach(chk => {
-    chk.addEventListener('change', () => {
-      if (chk.checked) {
-        selectedDips.add(chk.value);
-      } else {
-        selectedDips.delete(chk.value);
-      }
-      chk.closest('.custom-dip-row')?.classList.toggle('selected', chk.checked);
-      updateUI();
-    });
-  });
-
-  // Addons changes
-  modalOverlayEl.querySelectorAll('input[name="custom-addon"]').forEach(chk => {
-    chk.addEventListener('change', () => {
-      if (chk.checked) {
-        selectedAddons.add(chk.value);
-      } else {
-        selectedAddons.delete(chk.value);
-      }
-      chk.closest('.custom-addon-row')?.classList.toggle('selected', chk.checked);
-      updateUI();
-    });
-  });
-
-  // Cooking Preferences changes
-  modalOverlayEl.querySelectorAll('input[name="custom-cook-pref"]').forEach(chk => {
-    chk.addEventListener('change', () => {
-      if (chk.checked) {
-        cookingPreferences.add(chk.value);
-      } else {
-        cookingPreferences.delete(chk.value);
-      }
-    });
-  });
+  onChange('custom-spice', (input) => { selectedSpice = input.value; });
+  onChange('custom-dip', toggle(selectedDips));
+  onChange('custom-addon', toggle(selectedAddons));
+  onChange('custom-cook-pref', toggle(cookingPreferences));
 
   // Add to cart submission
   modalOverlayEl.querySelector('#custom-add-btn').addEventListener('click', () => {
     const rawNote = modalOverlayEl.querySelector('#custom-instructions')?.value.trim() || '';
     const prefs = Array.from(cookingPreferences);
-    const combinedInstructions = [prefs.join(', '), rawNote].filter(Boolean).join(' | ');
+    const combinedInstructions = [prefs.join(', '), rawNote].filter(Boolean).join('. ');
     const { totalPrice, macros } = calculateTotals();
 
     const selectedDipNames = Array.from(selectedDips).map(id => {
@@ -442,7 +255,7 @@ function renderCustomizationView() {
 
     addToCart(currentItem, currentRestId, currentRestName, customization);
     sounds.playPop();
-    showToast(`Customized ${currentItem.name} added!`, '✨');
+    showToast(`${currentItem.name} added`);
     closeCustomizationModal();
   });
 

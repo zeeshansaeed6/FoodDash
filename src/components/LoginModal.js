@@ -2,203 +2,151 @@
 // Login Modal Component (Real Google & Email & Phone Auth + UX Features)
 // ============================================================
 import { showToast } from './Toast.js';
+import { icon } from '../utils/icons.js';
 import { sendOtp, verifyOtp, fetchAuthConfig, loginWithGoogle, signInOrRegister, setAuthState, registerDeliveryRider, registerRestaurant } from '../api/client.js';
 
 let isOpen = false;
 let currentPhone = '';
 
+const VEHICLES = [
+  { name: 'Electric Scooter', label: 'Scooter', avatar: '🛵', icon: 'moped' },
+  { name: 'Bike', label: 'Motorbike', avatar: '🏍️', icon: 'motorcycle' },
+  { name: 'Bicycle', label: 'Bicycle', avatar: '🚲', icon: 'bicycle' },
+  { name: 'Car', label: 'Car', avatar: '🚗', icon: 'car' }
+];
+
+const field = (id, label, attributes) => `
+  <div class="login-modal__input-group">
+    <label class="login-modal__label" for="${id}">${label}</label>
+    <input class="login-modal__input" id="${id}" ${attributes} />
+  </div>
+`;
+
+const accountFields = (prefix) =>
+  field(`${prefix}-email`, 'Email', 'type="email" placeholder="you@example.com" autocomplete="email" required') +
+  field(`${prefix}-password`, 'Password', 'type="password" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required');
+
+const PARTNER = {
+  title: 'Run your restaurant on FoodDash',
+  subtitle: 'Sign in to manage your menu and orders, or add a new restaurant.',
+  tab: '<button class="login-modal__tab" data-tab="register-partner">Add a restaurant</button>',
+  form: `
+    <form class="login-modal__form" id="register-partner-form" style="display: none;">
+      ${field('reg-rest-name', 'Restaurant name', 'type="text" placeholder="Spice Route" required')}
+      <div class="login-modal__input-group">
+        <label class="login-modal__label" for="reg-rest-city">City</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" class="login-modal__input" placeholder="Bangalore" id="reg-rest-city" required />
+          <button type="button" id="detect-city-btn" class="btn btn-outline" aria-label="Find my city">${icon('crosshair')}</button>
+        </div>
+      </div>
+      ${field('reg-rest-cuisines', 'Cuisines, separated by commas', 'type="text" placeholder="South Indian, Chinese" required')}
+      ${accountFields('reg-rest')}
+      <button type="submit" class="login-modal__submit" id="reg-rest-btn">Add restaurant</button>
+    </form>
+  `
+};
+
+const RIDER = {
+  title: 'Deliver with FoodDash',
+  subtitle: 'Sign in to pick up deliveries, or join as a new rider.',
+  tab: '<button class="login-modal__tab" data-tab="register-rider">Join as a rider</button>',
+  form: `
+    <form class="login-modal__form" id="register-rider-form" style="display: none;">
+      ${field('reg-rider-name', 'Full name', 'type="text" placeholder="Ramesh Kumar" autocomplete="name" required')}
+      ${field('reg-rider-phone', 'Phone number', 'type="tel" placeholder="10 digits" maxlength="10" autocomplete="tel-national" required')}
+      <div class="login-modal__input-group">
+        <span class="login-modal__label">What do you ride?</span>
+        <div class="tile-grid" id="rider-avatar-selector">
+          ${VEHICLES.map((v, i) => `
+            <button type="button" class="choice avatar-btn ${i === 0 ? 'active' : ''}" data-vehicle="${v.name}" data-avatar="${v.avatar}" aria-pressed="${i === 0}">${icon(v.icon)}${v.label}</button>
+          `).join('')}
+        </div>
+        <input type="hidden" id="reg-rider-vehicle" value="${VEHICLES[0].name}" />
+        <input type="hidden" id="reg-rider-avatar" value="${VEHICLES[0].avatar}" />
+      </div>
+      ${accountFields('reg-rider')}
+      <button type="submit" class="login-modal__submit" id="reg-rider-btn">Join as a rider</button>
+    </form>
+  `
+};
+
+const CUSTOMER = {
+  title: 'Come hungry',
+  subtitle: 'Sign in to order. New here? The same form makes your account.',
+  tab: '',
+  form: ''
+};
+
+// Plates laid out beside the form on the signed-out page
+const TABLE = `
+  <div class="login-wall__food" aria-hidden="true">
+    ${['north-indian', 'biryani', 'healthy', 'pizza', 'sushi'].map(plate => `<img class="table-${plate}" src="/images/plates/${plate}.webp" alt="" />`).join('')}
+  </div>
+`;
+
 export function createLoginModal() {
   const hash = window.location.hash.slice(1).toLowerCase();
-  
-  let role = 'customer';
-  let title = 'Sign in to FoodDash';
-  let subtitle = 'Sign in, or create an account with your email';
-  let logo = '🍔';
-  let themeColor = 'var(--clr-primary)';
-  let extraTabHtml = '';
-  let extraFormHtml = '';
-
-  if (hash === 'partner' || hash === 'merchant') {
-    role = 'partner';
-    title = 'Partner Hub Portal';
-    subtitle = 'Manage your restaurant, menus, and track business analytics';
-    logo = '🧑‍🍳';
-    themeColor = '#ff6b00'; // Orange for partner
-    extraTabHtml = `<button class="login-modal__tab" data-tab="register-partner">Register Restaurant</button>`;
-    extraFormHtml = `
-      <form class="login-modal__form" id="register-partner-form" style="display: none;">
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Restaurant Name</label>
-          <input type="text" class="login-modal__input" placeholder="e.g. Spice Route" id="reg-rest-name" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">City</label>
-          <div style="display: flex; gap: 8px;">
-            <input type="text" class="login-modal__input" placeholder="e.g. Bangalore" id="reg-rest-city" required style="flex: 1;" />
-            <button type="button" id="detect-city-btn" class="btn btn-secondary btn-sm" style="border-radius: var(--radius-md); padding: 0 12px; font-size: 16px;" title="Detect My City">📍</button>
-          </div>
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Cuisines (comma separated)</label>
-          <input type="text" class="login-modal__input" placeholder="e.g. Indian, Chinese" id="reg-rest-cuisines" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Email Address</label>
-          <input type="email" class="login-modal__input" placeholder="yourname@domain.com" id="reg-rest-email" autocomplete="email" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Password</label>
-          <input type="password" class="login-modal__input" placeholder="At least 6 characters" id="reg-rest-password" minlength="6" autocomplete="new-password" required />
-        </div>
-        <button type="submit" class="login-modal__submit" id="reg-rest-btn" style="background: ${themeColor};">
-          Apply as Partner →
-        </button>
-      </form>
-    `;
-  } else if (hash === 'rider' || hash === 'driver') {
-    role = 'rider';
-    title = 'Rider Fleet Portal';
-    subtitle = 'Sign in to start accepting deliveries and earn on your schedule';
-    logo = '🛵';
-    themeColor = '#00e676'; // Green for rider
-    extraTabHtml = `<button class="login-modal__tab" data-tab="register-rider">Join Fleet</button>`;
-    extraFormHtml = `
-      <form class="login-modal__form" id="register-rider-form" style="display: none;">
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Full Name</label>
-          <input type="text" class="login-modal__input" placeholder="e.g. Ramesh Kumar" id="reg-rider-name" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Phone Number</label>
-          <input type="tel" class="login-modal__input" placeholder="10-digit number" maxlength="10" id="reg-rider-phone" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Vehicle & Avatar</label>
-          <div style="display: flex; gap: 8px;" id="rider-avatar-selector">
-            <button type="button" class="avatar-btn active" data-vehicle="Electric Scooter" data-avatar="🛵" style="flex: 1; padding: 10px; border: 2px solid ${themeColor}; border-radius: 8px; background: rgba(0, 230, 118, 0.1); cursor: pointer; font-size: 24px;">🛵</button>
-            <button type="button" class="avatar-btn" data-vehicle="Bike" data-avatar="🏍️" style="flex: 1; padding: 10px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); cursor: pointer; font-size: 24px;">🏍️</button>
-            <button type="button" class="avatar-btn" data-vehicle="Bicycle" data-avatar="🚲" style="flex: 1; padding: 10px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); cursor: pointer; font-size: 24px;">🚲</button>
-            <button type="button" class="avatar-btn" data-vehicle="Car" data-avatar="🚗" style="flex: 1; padding: 10px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); cursor: pointer; font-size: 24px;">🚗</button>
-          </div>
-          <input type="hidden" id="reg-rider-vehicle" value="Electric Scooter" />
-          <input type="hidden" id="reg-rider-avatar" value="🛵" />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Email Address</label>
-          <input type="email" class="login-modal__input" placeholder="yourname@domain.com" id="reg-rider-email" autocomplete="email" required />
-        </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Password</label>
-          <input type="password" class="login-modal__input" placeholder="At least 6 characters" id="reg-rider-password" minlength="6" autocomplete="new-password" required />
-        </div>
-        <button type="submit" class="login-modal__submit" id="reg-rider-btn" style="background: ${themeColor}; color: #000;">
-          Register as Rider →
-        </button>
-      </form>
-    `;
-  }
+  const view = /^(partner|merchant)$/.test(hash) ? PARTNER : /^(rider|driver)$/.test(hash) ? RIDER : CUSTOMER;
 
   const overlay = document.createElement('div');
   overlay.className = 'login-overlay';
   overlay.id = 'login-overlay';
 
   overlay.innerHTML = `
-    <style>
-      @keyframes shake-animation {
-        0%, 100% { transform: translateX(0); }
-        10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
-        20%, 40%, 60%, 80% { transform: translateX(6px); }
-      }
-      .form-shake {
-        animation: shake-animation 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-      }
-      .form-shake input {
-        border-color: #ef4444 !important;
-      }
-    </style>
-    <div class="login-modal" id="login-modal" style="border-top: 4px solid ${themeColor};">
-      <button class="login-modal__close" id="login-close-btn" aria-label="Close login">✕</button>
-      
+    <div class="login-modal" id="login-modal">
+      <button class="login-modal__close" id="login-close-btn" aria-label="Close">${icon('x')}</button>
+
       <div class="login-modal__header">
-        <div class="login-modal__logo" style="background: ${themeColor}22; color: ${themeColor}; padding: 12px; border-radius: 50%; display: inline-block; font-size: 2rem;">${logo}</div>
-        <h2 class="login-modal__title" id="auth-title">${title}</h2>
-        <p class="login-modal__subtitle" id="auth-subtitle">${subtitle}</p>
+        <div class="wordmark" style="margin-bottom: var(--sp-8);">fooddash</div>
+        <h1 class="login-modal__title" id="auth-title">${view.title}</h1>
+        <p class="login-modal__subtitle" id="auth-subtitle">${view.subtitle}</p>
       </div>
 
       <div class="login-modal__tabs" id="auth-tabs">
-        <button class="login-modal__tab active" data-tab="email">Email / Password</button>
-        <button class="login-modal__tab" data-tab="google" style="display: none;">Google Account</button>
-        <button class="login-modal__tab" data-tab="phone" style="display: none;">Phone OTP</button>
-        ${extraTabHtml}
+        <button class="login-modal__tab active" data-tab="email">Email</button>
+        <button class="login-modal__tab" data-tab="google" style="display: none;">Google</button>
+        <button class="login-modal__tab" data-tab="phone" style="display: none;">Phone</button>
+        ${view.tab}
       </div>
 
-      <!-- Google Sign-In: Google renders its own button here once it is configured -->
-      <div class="login-modal__form" id="google-form" style="display: none; align-items: center;"></div>
+      <!-- Google renders its own button here once it is configured -->
+      <div class="login-modal__form" id="google-form" style="display: none; align-items: flex-start;"></div>
 
-      <!-- Tab 1: Email & Password Form -->
       <form class="login-modal__form" id="email-form">
+        ${field('login-email', 'Email', 'type="email" placeholder="you@example.com" autocomplete="email" required')}
         <div class="login-modal__input-group">
-          <label class="login-modal__label">Full Name (Optional)</label>
-          <input type="text" class="login-modal__input" placeholder="Your name" id="email-name" />
+          <label class="login-modal__label" for="login-password">Password</label>
+          <input type="password" class="login-modal__input" placeholder="At least 6 characters" id="login-password" autocomplete="current-password" required style="padding-right: 52px;" />
+          <button type="button" class="icon-btn login-modal__reveal" id="toggle-password-btn" aria-label="Show password">${icon('eye')}</button>
         </div>
-        <div class="login-modal__input-group">
-          <label class="login-modal__label">Email Address</label>
-          <input type="email" class="login-modal__input" placeholder="yourname@domain.com" id="login-email" required />
-        </div>
-        <div class="login-modal__input-group" style="position: relative;">
-          <label class="login-modal__label">Password</label>
-          <input type="password" class="login-modal__input" placeholder="Enter password (min 6 chars)" id="login-password" required style="padding-right: 40px;" />
-          <button type="button" id="toggle-password-btn" style="position: absolute; right: 12px; top: 32px; background: none; border: none; font-size: 16px; cursor: pointer; color: var(--clr-text-muted);">👁️</button>
-        </div>
-
-        <button type="submit" class="login-modal__submit" id="email-login-btn">
-          Sign In / Register →
-        </button>
+        ${field('email-name', 'Your name, if you’re new', 'type="text" autocomplete="name"')}
+        <button type="submit" class="login-modal__submit" id="email-login-btn">Continue</button>
       </form>
 
-      <!-- Tab 3: Phone OTP Form -->
       <div id="phone-container" style="display: none;">
         <form class="login-modal__form" id="phone-step-1">
           <div class="login-modal__input-group">
-            <label class="login-modal__label">Mobile Number</label>
+            <label class="login-modal__label" for="login-phone">Mobile number</label>
             <div class="login-modal__phone-wrap">
               <span class="login-modal__country-code">+91</span>
-              <input type="tel" class="login-modal__input" placeholder="Enter 10-digit number" maxlength="10" id="login-phone" required />
+              <input type="tel" class="login-modal__input" placeholder="10 digits" maxlength="10" id="login-phone" autocomplete="tel-national" required />
             </div>
           </div>
-
-          <button type="submit" class="login-modal__submit" id="send-otp-btn">
-            Send OTP →
-          </button>
+          <button type="submit" class="login-modal__submit" id="send-otp-btn">Send code</button>
         </form>
 
         <form class="login-modal__form" id="phone-step-2" style="display: none;">
-          <div style="background: rgba(229, 57, 53, 0.12); border: 1px dashed var(--clr-primary); border-radius: var(--radius-md); padding: 10px; margin-bottom: 12px; text-align: center;">
-            <div style="font-size: 11px; color: var(--clr-text-muted);">OTP sent to <b id="otp-phone-display" style="color: var(--clr-text);">+91</b></div>
-            <div style="font-size: 13px; font-weight: bold; color: var(--clr-primary-light); margin-top: 4px;" id="otp-banner-text"></div>
-          </div>
-
-          <div class="login-modal__input-group">
-            <label class="login-modal__label">Enter 4-Digit OTP</label>
-            <input type="text" class="login-modal__input" placeholder="••••" maxlength="6" id="login-otp-val" style="text-align: center; font-size: 1.2rem; letter-spacing: 6px; font-weight: bold;" required />
-          </div>
-
-          <button type="submit" class="login-modal__submit" id="verify-otp-btn">
-            Verify & Sign In →
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm" id="change-phone-btn" style="margin-top: 6px;">
-            ← Change phone number
-          </button>
+          <p>We sent a code to <b id="otp-phone-display"></b>. <span id="otp-banner-text"></span></p>
+          ${field('login-otp-val', 'Code', 'type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required')}
+          <button type="submit" class="login-modal__submit" id="verify-otp-btn">Sign in</button>
+          <button type="button" class="btn btn-ghost" id="change-phone-btn">Use a different number</button>
         </form>
       </div>
 
-      <!-- Extra Registration Forms -->
-      ${extraFormHtml}
-
-      <p class="login-modal__terms" style="margin-top: 16px;">
-        By continuing, you agree to FoodDash <a href="#">Terms of Service</a> & <a href="#">Privacy Policy</a>
-      </p>
+      ${view.form}
     </div>
+    ${TABLE}
   `;
 
   document.body.appendChild(overlay);
@@ -215,13 +163,10 @@ export function createLoginModal() {
   if (togglePwdBtn) {
     togglePwdBtn.addEventListener('click', () => {
       const pwdInput = overlay.querySelector('#login-password');
-      if (pwdInput.type === 'password') {
-        pwdInput.type = 'text';
-        togglePwdBtn.textContent = '🙈';
-      } else {
-        pwdInput.type = 'password';
-        togglePwdBtn.textContent = '👁️';
-      }
+      const isShown = pwdInput.type === 'password';
+      pwdInput.type = isShown ? 'text' : 'password';
+      togglePwdBtn.innerHTML = icon(isShown ? 'eye-off' : 'eye');
+      togglePwdBtn.setAttribute('aria-label', isShown ? 'Hide password' : 'Show password');
     });
   }
 
@@ -229,20 +174,19 @@ export function createLoginModal() {
   const detectCityBtn = overlay.querySelector('#detect-city-btn');
   if (detectCityBtn) {
     detectCityBtn.addEventListener('click', async () => {
-      detectCityBtn.textContent = '⌛';
+      detectCityBtn.disabled = true;
       try {
         const res = await fetch('https://ipapi.co/json/');
         const data = await res.json();
         if (data.city) {
           overlay.querySelector('#reg-rest-city').value = data.city;
-          showToast(`Detected city: ${data.city}`, '📍');
         } else {
           throw new Error('City not found');
         }
       } catch (e) {
-        showToast('Could not automatically detect city', '⚠️');
+        showToast('Couldn’t find your city. Type it in instead.', 'warning');
       }
-      detectCityBtn.textContent = '📍';
+      detectCityBtn.disabled = false;
     });
   }
 
@@ -251,13 +195,9 @@ export function createLoginModal() {
   avatarBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       avatarBtns.forEach(b => {
-        b.classList.remove('active');
-        b.style.border = '2px solid transparent';
-        b.style.background = 'rgba(255,255,255,0.05)';
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn);
       });
-      btn.classList.add('active');
-      btn.style.border = `2px solid ${themeColor}`;
-      btn.style.background = 'rgba(0, 230, 118, 0.1)';
       overlay.querySelector('#reg-rider-vehicle').value = btn.dataset.vehicle;
       overlay.querySelector('#reg-rider-avatar').value = btn.dataset.avatar;
     });
@@ -305,19 +245,19 @@ export function createLoginModal() {
 
     const btn = overlay.querySelector('#email-login-btn');
     btn.disabled = true;
-    btn.textContent = 'Authenticating...';
+    btn.textContent = 'Signing you in';
 
     const res = await signInOrRegister({ name, email, password });
 
     btn.disabled = false;
-    btn.textContent = 'Sign In / Register →';
+    btn.textContent = 'Continue';
 
     if (res.success) {
       setAuthState(res.user, res.token);
-      showToast(`Welcome, ${res.user.name}! 🎉`, '✅');
+      showToast(`Welcome, ${res.user.name}`, 'hand');
       closeLoginModal();
     } else {
-      showToast(res.message || 'Authentication error', '❌');
+      showToast(res.message || 'That didn’t work. Try again.', 'warning');
       triggerShake(overlay.querySelector('#email-form'));
     }
   });
@@ -329,29 +269,28 @@ export function createLoginModal() {
     const phone = phoneInput.value.trim();
     if (phone.length < 10) {
       triggerShake(overlay.querySelector('#phone-step-1'));
-      showToast('Please enter a valid 10-digit number', '⚠️');
+      showToast('Enter all 10 digits of your number', 'warning');
       return;
     }
 
     const btn = overlay.querySelector('#send-otp-btn');
     btn.disabled = true;
-    btn.textContent = 'Sending OTP...';
+    btn.textContent = 'Sending';
 
     const res = await sendOtp(phone);
     btn.disabled = false;
-    btn.textContent = 'Send OTP →';
+    btn.textContent = 'Send code';
 
     if (res.success) {
       currentPhone = res.phone;
       overlay.querySelector('#otp-phone-display').textContent = `+91-${currentPhone}`;
-      overlay.querySelector('#otp-banner-text').textContent = res.devOtp ? `Demo mode OTP: ${res.devOtp}` : '';
+      overlay.querySelector('#otp-banner-text').textContent = res.devOtp ? `Demo mode, so your code is ${res.devOtp}.` : '';
       overlay.querySelector('#phone-step-1').style.display = 'none';
       overlay.querySelector('#phone-step-2').style.display = '';
       overlay.querySelector('#login-otp-val').value = res.devOtp || '';
-      showToast('OTP sent!', '📱', 4000);
       overlay.querySelector('#login-otp-val').focus();
     } else {
-      showToast(res.message || 'Failed to send OTP', '❌');
+      showToast(res.message || 'The code could not be sent. Try again.', 'warning');
       triggerShake(overlay.querySelector('#phone-step-1'));
     }
   });
@@ -362,23 +301,23 @@ export function createLoginModal() {
     const otp = overlay.querySelector('#login-otp-val').value.trim();
     if (!otp) {
       triggerShake(overlay.querySelector('#phone-step-2'));
-      showToast('Please enter OTP', '⚠️');
+      showToast('Enter the code we sent you', 'warning');
       return;
     }
 
     const btn = overlay.querySelector('#verify-otp-btn');
     btn.disabled = true;
-    btn.textContent = 'Verifying...';
+    btn.textContent = 'Checking';
 
     const res = await verifyOtp(currentPhone, otp);
     btn.disabled = false;
-    btn.textContent = 'Verify & Sign In →';
+    btn.textContent = 'Sign in';
 
     if (res.success) {
-      showToast(`Welcome back, ${res.user.name}! 🎉`, '✅');
+      showToast(`Welcome back, ${res.user.name}`, 'hand');
       closeLoginModal();
     } else {
-      showToast(res.message || 'Invalid OTP', '❌');
+      showToast(res.message || 'That code isn’t right', 'warning');
       triggerShake(overlay.querySelector('#phone-step-2'));
     }
   });
@@ -405,7 +344,7 @@ export function createLoginModal() {
       
       const btn = overlay.querySelector('#reg-rest-btn');
       btn.disabled = true;
-      btn.textContent = 'Applying...';
+      btn.textContent = 'Adding';
 
       const res = await registerWithAccount(
         {
@@ -417,12 +356,12 @@ export function createLoginModal() {
       );
 
       if (res.success) {
-        showToast('Restaurant registered successfully!', '✅', 3000);
+        showToast('Restaurant added', 'storefront');
         closeLoginModal();
       } else {
         btn.disabled = false;
-        btn.textContent = 'Apply as Partner →';
-        showToast(res.message || 'Failed to register', '❌');
+        btn.textContent = 'Add restaurant';
+        showToast(res.message || 'That didn’t work. Check the form and try again.', 'warning');
         triggerShake(partnerForm);
       }
     });
@@ -445,7 +384,7 @@ export function createLoginModal() {
 
       const btn = overlay.querySelector('#reg-rider-btn');
       btn.disabled = true;
-      btn.textContent = 'Registering...';
+      btn.textContent = 'Joining';
 
       const email = overlay.querySelector('#reg-rider-email').value.trim();
       const res = await registerWithAccount(
@@ -454,12 +393,12 @@ export function createLoginModal() {
       );
 
       if (res.success) {
-        showToast('Registered successfully!', '✅', 3000);
+        showToast('You’re in. Welcome!', 'moped');
         closeLoginModal();
       } else {
         btn.disabled = false;
-        btn.textContent = 'Register as Rider →';
-        showToast(res.message || 'Failed to register', '❌');
+        btn.textContent = 'Join as a rider';
+        showToast(res.message || 'That didn’t work. Check the form and try again.', 'warning');
         triggerShake(riderForm);
       }
     });
@@ -468,7 +407,8 @@ export function createLoginModal() {
   // Close
   overlay.querySelector('#login-close-btn').addEventListener('click', closeLoginModal);
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeLoginModal();
+    // The signed-out page has nothing behind it to go back to
+    if (e.target === overlay && !overlay.classList.contains('is-wall')) closeLoginModal();
   });
 }
 
@@ -496,14 +436,14 @@ async function setUpOptionalSignIn(overlay) {
       callback: async ({ credential }) => {
         const res = await loginWithGoogle(credential);
         if (res.success) {
-          showToast(`Welcome, ${res.user.name}! Signed in via Google 🎉`, '✅', 3500);
+          showToast(`Welcome, ${res.user.name}`, 'hand');
           closeLoginModal();
         } else {
-          showToast(res.message || 'Google sign-in failed', '❌');
+          showToast(res.message || 'Google sign-in didn’t work. Try again.', 'warning');
         }
       }
     });
-    window.google.accounts.id.renderButton(overlay.querySelector('#google-form'), { theme: 'filled_blue', size: 'large' });
+    window.google.accounts.id.renderButton(overlay.querySelector('#google-form'), { theme: 'outline', size: 'large' });
     overlay.querySelector('[data-tab="google"]').style.display = '';
   };
   document.head.appendChild(script);

@@ -1,301 +1,201 @@
 // ============================================================
-// Home Page (Connected to Backend Multi-City API & Advance Hub)
+// Home page
 // ============================================================
 import { renderHeroBanner } from '../components/HeroBanner.js';
 import { renderCategorySlider } from '../components/CategorySlider.js';
 import { renderRestaurantCard } from '../components/RestaurantCard.js';
-import { renderFilterBar } from '../components/FilterBar.js';
+import { renderFilterBar, applyFiltersAndSort } from '../components/FilterBar.js';
+import { renderFoodStoriesBar } from '../components/FoodStoriesBar.js';
 import { renderFooter } from '../components/Footer.js';
-import { offers, collections } from '../data/restaurants.js';
+import { categories, collections } from '../data/restaurants.js';
+import { PROMOS } from '../../shared/pricing.js';
 import { fetchRestaurants } from '../api/client.js';
 import { getActiveLocation } from '../components/LocationModal.js';
 import { openAICravingModal } from '../components/AICravingModal.js';
 import { openSpinWheelModal } from '../components/SpinWheelModal.js';
 import { openGroupOrderModal } from '../components/GroupOrderModal.js';
-import { getDashCoins } from '../components/CartState.js';
-import { autoEnhance3DCards } from '../utils/threeDPhysics.js';
-import { renderFoodStoriesBar } from '../components/FoodStoriesBar.js';
+import { openMysteryBoxModal } from '../components/MysteryBoxModal.js';
+import { openTasteMatchModal } from '../components/TasteMatchModal.js';
+import { openFitMealPlannerModal } from '../components/FitMealPlannerModal.js';
+import { showToast } from '../components/Toast.js';
+import { offerText } from '../utils/text.js';
+import { icon } from '../utils/icons.js';
 import { esc } from '../utils/escapeHtml.js';
+
+const OFFERS = ['WELCOME50', 'TASTY20', 'PARTY40', 'FLAT100']
+  .map(code => PROMOS.find(p => p.code === code))
+  .filter(Boolean);
+
+const HELPERS = [
+  { id: 'home-ai-banner', icon: 'smile', title: 'Tell us your mood', text: 'Say how you feel and what you want to spend, and get dishes that fit.', open: openAICravingModal },
+  { id: 'home-match-banner', icon: 'heart', title: 'Swipe through dishes', text: 'Keep what looks good, skip what doesn’t.', open: openTasteMatchModal },
+  { id: 'home-mystery-banner', icon: 'gift', title: 'Get a mystery box', text: 'Set a budget and let the kitchen surprise you.', open: openMysteryBoxModal },
+  { id: 'home-fitmeal-banner', icon: 'barbell', title: 'Plan by protein and calories', text: 'Build a day of meals around your goal.', open: openFitMealPlannerModal },
+  { id: 'home-group-banner', icon: 'users', title: 'Order as a group', text: 'Everyone adds their own dishes, then you split the bill.', open: openGroupOrderModal },
+  { id: 'home-spin-banner', icon: 'wheel', title: 'Spin for a coupon', text: 'One free spin every day.', open: openSpinWheelModal }
+];
 
 export function renderHomePage(container, onNavigate) {
   container.innerHTML = '';
 
   let activeCategory = null;
   let activeCollection = null;
-  let activeFilterState = { filters: [], sort: 'relevance', isPureVeg: false };
+  let filterState = { filters: [], sort: 'relevance', dietPreference: 'all' };
+  let latestRequest = 0;
 
-  // Hero
-  const hero = renderHeroBanner((query) => onNavigate('search', query));
-  container.appendChild(hero);
+  const categoriesSection = renderCategorySlider(pickCategory);
 
-  // Live Foodie Stories & Reels Bar
-  const storiesBar = renderFoodStoriesBar();
-  container.appendChild(storiesBar);
+  function pickCategory(category) {
+    activeCategory = category;
+    categoriesSection.setCategory(category);
+    loadRestaurants();
+  }
 
-  // Advance Features Interactive Showcase Banner
-  const advanceBannerSection = document.createElement('section');
-  advanceBannerSection.className = 'home-section';
-  advanceBannerSection.innerHTML = `
-    <div class="container">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
-        
-        <!-- AI Craving Finder Card -->
-        <div class="advance-feature-banner" id="home-ai-banner" style="background: linear-gradient(135deg, rgba(155, 93, 229, 0.2), rgba(255, 71, 87, 0.15)); border: 1px solid rgba(155, 93, 229, 0.4); border-radius: var(--radius-xl); padding: 20px; cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #c77dff; background: rgba(155, 93, 229, 0.25); padding: 3px 8px; border-radius: 4px;">Smart AI Discovery</span>
-              <h3 style="font-size: 17px; font-weight: 800; color: white; margin: 8px 0 4px;">Food Mood & Craving Recommender</h3>
-              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0; line-height: 1.4;">Not sure what to eat? Let AI match your vibe, budget & cravings.</p>
-            </div>
-            <div style="font-size: 32px;">✨</div>
-          </div>
-          <div style="margin-top: 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #c77dff;">
-            <span>Try AI Mood Finder</span> <span>→</span>
-          </div>
-        </div>
-
-        <!-- Spin & Win Daily Lucky Draw Card -->
-        <div class="advance-feature-banner" id="home-spin-banner" style="background: linear-gradient(135deg, rgba(255, 165, 2, 0.2), rgba(255, 71, 87, 0.15)); border: 1px solid rgba(255, 165, 2, 0.4); border-radius: var(--radius-xl); padding: 20px; cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #ffa502; background: rgba(255, 165, 2, 0.25); padding: 3px 8px; border-radius: 4px;">Daily Lucky Reward</span>
-              <h3 style="font-size: 17px; font-weight: 800; color: white; margin: 8px 0 4px;">Spin the Wheel & Win</h3>
-              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0; line-height: 1.4;">Claim 50% discount vouchers & DashCoins every single day!</p>
-            </div>
-            <div style="font-size: 32px;">🎡</div>
-          </div>
-          <div style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between;">
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #ffa502;">
-              <span>Spin for Free</span> <span>→</span>
-            </div>
-            <span style="font-size: 11px; color: #ffa502; background: rgba(255, 165, 2, 0.2); padding: 2px 8px; border-radius: 12px; font-weight: bold;">🪙 ${getDashCoins()} Coins</span>
-          </div>
-        </div>
-
-        <!-- Group Order & Split Bill Card -->
-        <div class="advance-feature-banner" id="home-group-banner" style="background: linear-gradient(135deg, rgba(0, 180, 216, 0.2), rgba(0, 119, 182, 0.15)); border: 1px solid rgba(0, 180, 216, 0.4); border-radius: var(--radius-xl); padding: 20px; cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #00b4d8; background: rgba(0, 180, 216, 0.25); padding: 3px 8px; border-radius: 4px;">Social Delivery</span>
-              <h3 style="font-size: 17px; font-weight: 800; color: white; margin: 8px 0 4px;">Group Order & Split Bill</h3>
-              <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0; line-height: 1.4;">Invite friends to add items and generate instant UPI split requests.</p>
-            </div>
-            <div style="font-size: 32px;">👥</div>
-          </div>
-          <div style="margin-top: 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #00b4d8;">
-            <span>Create Squad Room</span> <span>→</span>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  `;
-
-  advanceBannerSection.querySelector('#home-ai-banner').addEventListener('click', openAICravingModal);
-  advanceBannerSection.querySelector('#home-spin-banner').addEventListener('click', openSpinWheelModal);
-  advanceBannerSection.querySelector('#home-group-banner').addEventListener('click', openGroupOrderModal);
-
-  container.appendChild(advanceBannerSection);
-
-  // Categories
-  const categoriesSection = renderCategorySlider((cat) => {
-    activeCategory = cat;
-    loadAndRenderRestaurants();
-  });
+  container.appendChild(renderHeroBanner({
+    onSearch: (query) => onNavigate('search', query),
+    onCategory: (category) => {
+      pickCategory(category);
+      restaurantSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  }));
   container.appendChild(categoriesSection);
 
-  // Collections Bar
-  const collectionsSection = document.createElement('section');
-  collectionsSection.className = 'home-section';
-  collectionsSection.innerHTML = `
+  // Restaurants
+  const restaurantSection = document.createElement('section');
+  restaurantSection.className = 'home-section';
+  restaurantSection.id = 'restaurants-section';
+  restaurantSection.innerHTML = `
     <div class="container">
       <div class="section-header">
         <div>
-          <h2 class="section-title">✨ Curated Collections</h2>
-          <p class="section-subtitle">Explore hand-picked lists of top dining spots</p>
+          <h2 class="section-title" id="restaurants-section-title"></h2>
+          <p class="section-subtitle" id="restaurant-count" role="status"></p>
         </div>
       </div>
-      <div class="collections-grid" id="collections-grid">
-        ${collections.map(col => `
-          <div class="collection-card" data-col="${col.id}">
-            <div class="collection-card__icon">${col.icon}</div>
-            <div>
-              <div class="collection-card__title">${col.title}</div>
-              <div class="collection-card__subtitle">${col.subtitle}</div>
-            </div>
-          </div>
-        `).join('')}
+      <div class="collections" id="collections-grid">
+        <button class="collection-card active" data-col="">All</button>
+        ${collections.filter(c => c.id !== 'dine-in').map(c => `<button class="collection-card" data-col="${c.id}">${c.title}</button>`).join('')}
       </div>
+      <div id="filter-slot"></div>
+      <div class="restaurant-grid" id="restaurant-grid"></div>
     </div>
   `;
+  const titleEl = restaurantSection.querySelector('#restaurants-section-title');
+  const countEl = restaurantSection.querySelector('#restaurant-count');
+  const grid = restaurantSection.querySelector('#restaurant-grid');
 
-  collectionsSection.querySelectorAll('.collection-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const colId = card.dataset.col;
-      const isAlreadyActive = card.classList.contains('active');
-      collectionsSection.querySelectorAll('.collection-card').forEach(c => c.classList.remove('active'));
+  restaurantSection.querySelector('#filter-slot').replaceWith(renderFilterBar((state) => {
+    filterState = state;
+    loadRestaurants();
+  }));
 
-      if (!isAlreadyActive) {
-        card.classList.add('active');
-        activeCollection = collections.find(c => c.id === colId)?.filter || null;
-      } else {
-        activeCollection = null;
-      }
-      loadAndRenderRestaurants();
-    });
-  });
+  const collectionTabs = restaurantSection.querySelectorAll('.collection-card');
+  collectionTabs.forEach(tab => tab.addEventListener('click', () => {
+    collectionTabs.forEach(t => t.classList.toggle('active', t === tab));
+    activeCollection = collections.find(c => c.id === tab.dataset.col)?.filter || null;
+    loadRestaurants();
+  }));
+  container.appendChild(restaurantSection);
 
-  container.appendChild(collectionsSection);
-
-  // Offers
+  // Coupons
   const offersSection = document.createElement('section');
   offersSection.className = 'home-section';
   offersSection.innerHTML = `
     <div class="container">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">🔥 Top Offers Near You</h2>
-          <p class="section-subtitle">Use promo codes at checkout for instant savings</p>
-        </div>
-      </div>
-      <div class="offers-carousel" id="offers-carousel">
-        ${offers.map(o => `
-          <div class="offer-card">
-            <div class="offer-card__glow"></div>
-            <div class="offer-card__code">${o.code}</div>
-            <div class="offer-card__title">${o.title}</div>
-            <div class="offer-card__desc">${o.desc}</div>
-          </div>
+      <div class="section-header"><h2 class="section-title">Coupons you can use today</h2></div>
+      <div class="offers">
+        ${OFFERS.map(o => `
+          <button class="offer-card" data-code="${o.code}">
+            <span>
+              <span class="offer-card__title">${offerText(o.title)}</span>
+              <span class="offer-card__desc" style="display: block;">${o.desc}</span>
+            </span>
+            <span class="offer-card__code">${o.code} ${icon('copy')}</span>
+          </button>
         `).join('')}
       </div>
     </div>
   `;
+  offersSection.querySelectorAll('.offer-card').forEach(card => card.addEventListener('click', async () => {
+    const { code } = card.dataset;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`${code} copied. Paste it in your cart.`, 'ticket');
+    } catch {
+      showToast(`Type ${code} in your cart to use this coupon.`, 'ticket');
+    }
+  }));
   container.appendChild(offersSection);
 
-  // Restaurant Section
-  const restSection = document.createElement('section');
-  restSection.className = 'home-section';
-  restSection.id = 'restaurants-section';
+  container.appendChild(renderFoodStoriesBar());
 
-  const loc = getActiveLocation();
-  const restHeader = document.createElement('div');
-  restHeader.className = 'container';
-  restHeader.innerHTML = `
-    <div class="section-header">
+  // For the undecided
+  const helpers = document.createElement('section');
+  helpers.className = 'helpers';
+  helpers.innerHTML = `
+    <div class="container helpers__grid">
       <div>
-        <h2 class="section-title" id="restaurants-section-title">🍽️ Delivery Restaurants in ${esc(loc.cityName)}</h2>
-        <p class="section-subtitle" id="restaurant-count">Loading restaurants...</p>
+        <h2 class="section-title">Can’t decide?</h2>
+        <p class="section-subtitle">Six ways to land on something good.</p>
+      </div>
+      <div class="helpers__list">
+        ${HELPERS.map(h => `
+          <button class="helper" id="${h.id}">${icon(h.icon)}<span><b>${h.title}</b>${h.text}</span>${icon('caret-right')}</button>
+        `).join('')}
       </div>
     </div>
   `;
-  restSection.appendChild(restHeader);
+  HELPERS.forEach(h => helpers.querySelector(`#${h.id}`).addEventListener('click', () => h.open()));
+  container.appendChild(helpers);
 
-  // Filter bar
-  const filterBar = renderFilterBar((filterState) => {
-    activeFilterState = filterState;
-    loadAndRenderRestaurants();
-  });
-  restHeader.appendChild(filterBar);
-
-  // Grid
-  const grid = document.createElement('div');
-  grid.className = 'restaurant-grid';
-  grid.id = 'restaurant-grid';
-  restHeader.appendChild(grid);
-
-  container.appendChild(restSection);
-
-  // Footer
   container.appendChild(renderFooter());
 
-  // Load and render restaurants via Express API
-  async function loadAndRenderRestaurants() {
+  async function loadRestaurants() {
+    const request = ++latestRequest;
     const loc = getActiveLocation();
-    const titleEl = document.getElementById('restaurants-section-title');
-    const countEl = document.getElementById('restaurant-count');
+    const categoryName = categories.find(c => c.id === activeCategory)?.name;
 
-    if (titleEl) titleEl.textContent = `🍽️ Delivery Restaurants in ${loc.cityName}`;
-    if (countEl) countEl.textContent = 'Searching best restaurants...';
+    titleEl.textContent = categoryName ? `${categoryName} in ${loc.cityName}` : `Restaurants in ${loc.cityName}`;
+    countEl.textContent = 'Finding kitchens near you';
+    if (!grid.children.length) {
+      grid.innerHTML = '<div class="restaurant-card skeleton" style="height: 320px;"></div>'.repeat(3);
+    }
 
-    const params = {
+    const res = await fetchRestaurants({
       cityId: loc.cityId || 'bangalore',
       cityName: loc.cityName || 'Bangalore',
       area: loc.area || '',
       category: activeCategory || '',
-      vegOnly: activeFilterState.isPureVeg ? 'true' : 'false',
-      offersOnly: activeFilterState.filters.includes('offers') ? 'true' : 'false',
-      fastOnly: activeFilterState.filters.includes('fast') ? 'true' : 'false',
-      minRating: activeFilterState.filters.includes('rating4') ? '4.0' : '0',
-      maxPrice: activeFilterState.filters.includes('under300') ? '300' : '9999',
-      sort: activeFilterState.sort || 'relevance'
-    };
+      sort: filterState.sort
+    });
+    // A newer choice may have been made while this one was loading
+    if (request !== latestRequest) return;
 
-    const res = await fetchRestaurants(params);
-    let restaurantsList = (res.success && res.restaurants) ? res.restaurants : [];
-
-    // Apply collection filter client-side if active
-    if (activeCollection && typeof activeCollection === 'function') {
-      restaurantsList = restaurantsList.filter(activeCollection);
-    }
-
-    // Apply favorites filter if active
-    if (activeFilterState.filters.includes('favs')) {
-      try {
-        const favs = JSON.parse(localStorage.getItem('fooddash_favs') || '[]');
-        restaurantsList = restaurantsList.filter(r => favs.includes(r.id));
-      } catch {
-        // ignore
-      }
-    }
-
+    const list = applyFiltersAndSort(res.success ? res.restaurants : [], { ...filterState, collectionFilter: activeCollection });
     grid.innerHTML = '';
 
-    if (restaurantsList.length === 0) {
-      grid.innerHTML = `
-        <div class="no-results" style="grid-column: 1 / -1;">
-          <div class="no-results__icon">🔍</div>
-          <div class="no-results__title">No matching restaurants in ${esc(loc.cityName)}</div>
-          <div class="no-results__desc">Try choosing another city or clearing your filter criteria</div>
+    if (list.length === 0) {
+      countEl.textContent = '';
+      grid.innerHTML = res.success ? `
+        <div class="no-results">
+          <div class="no-results__title">No kitchen in ${esc(loc.cityName)} fits all of that</div>
+          <div class="no-results__desc">Turn off a filter, or pick another plate.</div>
+        </div>
+      ` : `
+        <div class="no-results">
+          <div class="no-results__title">The restaurant list didn’t load</div>
+          <div class="no-results__desc">Check your connection, then reload the page.</div>
         </div>
       `;
-      if (countEl) countEl.textContent = `0 restaurants found in ${loc.cityName}`;
       return;
     }
 
-    if (countEl) countEl.textContent = `${restaurantsList.length} restaurants delivering to ${loc.fullTitle}`;
-
-    restaurantsList.forEach((restaurant, i) => {
-      const card = renderRestaurantCard(restaurant, (id) => onNavigate('restaurant', id));
-      card.style.animationDelay = `${Math.min(i * 0.04, 0.4)}s`;
-      grid.appendChild(card);
+    countEl.textContent = `${list.length} ${list.length === 1 ? 'kitchen delivers' : 'kitchens deliver'} to ${loc.fullTitle}`;
+    list.forEach((restaurant, i) => {
+      grid.appendChild(renderRestaurantCard(restaurant, (id) => onNavigate('restaurant', id), { isLead: i === 0 && list.length > 2 }));
     });
-
-    setupScrollAnimations(grid);
-    autoEnhance3DCards(container);
   }
 
-  loadAndRenderRestaurants();
+  loadRestaurants();
   window.scrollTo({ top: 0, behavior: 'instant' });
-}
-
-function setupScrollAnimations(container) {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.style.opacity = '1';
-          entry.target.style.transform = 'translateY(0)';
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.08, rootMargin: '0px 0px -40px 0px' }
-  );
-
-  container.querySelectorAll('.restaurant-card').forEach(card => {
-    card.style.opacity = '0';
-    card.style.transform = 'translateY(24px)';
-    card.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-    observer.observe(card);
-  });
 }

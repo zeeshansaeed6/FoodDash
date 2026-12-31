@@ -8,9 +8,6 @@ import { createLocationModal } from './components/LocationModal.js';
 import { createLoginModal } from './components/LoginModal.js';
 import { createOrderHistoryModal } from './components/OrderHistoryModal.js';
 import { initPaymentModal } from './components/PaymentModal.js';
-import { createMerchantPortalModal } from './components/MerchantPortalModal.js';
-import { createDeliveryRiderModal } from './components/DeliveryRiderModal.js';
-import { createProfileModal } from './components/ProfileModal.js';
 import { initLiveTrackingModal } from './components/LiveTrackingModal.js';
 import { initReviewsModal } from './components/ReviewsModal.js';
 import { initSupportBot } from './components/SupportBot.js';
@@ -21,12 +18,6 @@ import { initGroupOrderModal } from './components/GroupOrderModal.js';
 import { initThemeModal } from './components/ThemeModal.js';
 import { initTableBookingModal } from './components/TableBookingModal.js';
 import { openVoiceAssistantModal } from './components/VoiceAssistantModal.js';
-import { initVoiceSearch } from './utils/voiceSearch.js';
-import { init3DAmbientParticles } from './components/ThreeDParticles.js';
-import { autoEnhance3DCards } from './utils/threeDPhysics.js';
-import { initCursorSparkles } from './utils/cursorEffects.js';
-import { initMagneticAndRipples } from './utils/magneticButtons.js';
-import { initSpotlightEffect } from './utils/spotlightEffect.js';
 import { initSoundEffects } from './utils/soundEffects.js';
 import { renderHomePage } from './pages/HomePage.js';
 import { renderRestaurantPage } from './pages/RestaurantPage.js';
@@ -38,6 +29,7 @@ import { createMobileBottomNav } from './components/MobileBottomNav.js';
 import { checkSession, getCurrentUser, onAuthChange } from './api/client.js';
 import { setDashCoins } from './components/CartState.js';
 import { activeLocation } from './utils/activeLocation.js';
+import { getLocalFoodPhoto } from './utils/foodImages.js';
 
 // App state
 let currentPage = 'home';
@@ -87,7 +79,7 @@ function navigate(page, data = null) {
 
 // Render page based on state
 function renderCurrentPage() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
 
   switch (currentPage) {
     case 'home':
@@ -180,7 +172,7 @@ async function init() {
     createLoginModal();
     const loginModal = document.getElementById('login-overlay');
     if (loginModal) {
-      loginModal.classList.add('active');
+      loginModal.classList.add('active', 'is-wall');
       // Hide the close button so it's a hard wall
       const closeBtn = document.getElementById('login-close-btn');
       if (closeBtn) closeBtn.style.display = 'none';
@@ -196,7 +188,6 @@ async function init() {
       }
     });
 
-    console.log('🔒 Auth Guard: Showing Login Page');
     return; // Halt rendering of the rest of the app
   }
 
@@ -223,13 +214,8 @@ async function init() {
     }
   });
   createLoginModal();
-  createProfileModal();
   createOrderHistoryModal();
   initPaymentModal(navigate);
-  createMerchantPortalModal(() => {
-    if (currentPage === 'home') renderHomePage(mainContent, navigate);
-  });
-  createDeliveryRiderModal();
   initLiveTrackingModal();
   initReviewsModal();
   initSupportBot();
@@ -239,9 +225,6 @@ async function init() {
   initGroupOrderModal();
   initThemeModal();
   initTableBookingModal();
-  initVoiceSearch(navigate);
-  init3DAmbientParticles();
-  initCursorSparkles();
   initSoundEffects();
 
   // Mount mobile phone bottom navigation
@@ -250,11 +233,6 @@ async function init() {
 
   // Handle initial route
   handleHashChange();
-  setTimeout(() => {
-    autoEnhance3DCards();
-    initMagneticAndRipples();
-    initSpotlightEffect();
-  }, 300);
 
   // Listen for hash changes
   window.addEventListener('hashchange', handleHashChange);
@@ -266,9 +244,14 @@ async function init() {
       openVoiceAssistantModal(navigate);
     }
   });
-
-  console.log('🚀 FoodDash Fullstack Platform Online!');
 }
+
+// A dish photo that fails to load is swapped for one of our own
+document.addEventListener('error', ({ target }) => {
+  if (target.tagName !== 'IMG' || target.dataset.fallback) return;
+  target.dataset.fallback = 'true';
+  target.src = getLocalFoodPhoto(target.dataset.food || target.alt);
+}, true);
 
 // Start
 init();

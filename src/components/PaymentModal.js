@@ -3,9 +3,9 @@ import { placeOrder, getCurrentUser, createPaymentIntent } from '../api/client.j
 import { clearCart, setDashCoins } from './CartState.js';
 import { showOrderSuccess } from './OrderSuccess.js';
 import { getActiveDeliveryLocation } from './LocationModal.js';
-import { fireFoodConfetti } from '../utils/confetti.js';
 import { playSuccessChime } from '../utils/soundEffects.js';
 import { esc } from '../utils/escapeHtml.js';
+import { icon } from '../utils/icons.js';
 
 let paymentModalEl = null;
 let currentOrderData = null;
@@ -34,266 +34,82 @@ export function closePaymentPortal() {
   }
 }
 
+const METHODS = [
+  { id: 'upi', label: 'UPI', options: [['gpay', 'Google Pay'], ['phonepe', 'PhonePe'], ['paytm', 'Paytm'], ['cred', 'CRED']] },
+  { id: 'card', label: 'Card' },
+  { id: 'cod', label: 'Cash' },
+  { id: 'paylater', label: 'Pay later', options: [['simpl', 'Simpl'], ['lazypay', 'LazyPay'], ['amazonpay', 'Amazon Pay'], ['paytmwallet', 'Paytm wallet']] },
+  { id: 'netbanking', label: 'Net banking', options: [['hdfc', 'HDFC Bank'], ['icici', 'ICICI Bank'], ['sbi', 'State Bank of India'], ['axis', 'Axis Bank']] },
+  { id: 'mealcard', label: 'Meal card', options: [['sodexo', 'Pluxee (Sodexo)'], ['zeta', 'Zeta']] }
+];
+
+const optionList = ({ id, options }) => `
+  <div class="pay-options">
+    ${options.map(([value, label], i) => `
+      <label class="custom-pay-sub"><input type="radio" name="${id}-option" value="${value}" ${i === 0 ? 'checked' : ''} /> ${label}</label>
+    `).join('')}
+  </div>
+`;
+
+const METHOD_DETAILS = {
+  upi: (method) => `
+    ${optionList(method)}
+    <label class="login-modal__label" for="upi-id-input">Or use a UPI ID</label>
+    <div class="coupon-form" style="margin: 0;">
+      <input type="text" id="upi-id-input" placeholder="name@bank" class="login-modal__input" autocomplete="off" style="text-transform: none;" />
+      <button class="btn btn-outline" id="verify-upi-btn">Check</button>
+    </div>
+  `,
+  card: () => `
+    <div class="test-card">
+      <span>Test card</span>
+      <b>4242 4242 4242 4242</b>
+      <span>Expires 12/28</span>
+    </div>
+    <p>This card is filled in for you, so there is nothing to type.</p>
+  `,
+  cod: () => `
+    <p style="margin-bottom: var(--sp-4);">Pay the rider in cash, or scan their UPI code at the door.</p>
+    <h4 class="login-modal__label">Do you need change?</h4>
+    <div class="cart-drawer__chips">
+      <button class="filter-chip active change-chip" data-denom="exact">No, exact cash</button>
+      <button class="filter-chip change-chip" data-denom="100">For ₹100</button>
+      <button class="filter-chip change-chip" data-denom="200">For ₹200</button>
+      <button class="filter-chip change-chip" data-denom="500">For ₹500</button>
+    </div>
+  `
+};
+
 function renderPaymentPortal() {
   if (!paymentModalEl || !currentOrderData) return;
 
   const { grandTotal, restaurantName, items } = currentOrderData;
+  const payLabel = `Place order, ₹${grandTotal}`;
   let selectedMethod = 'upi';
-  let selectedSubOption = 'gpay';
   let changeDenom = 'exact';
 
   paymentModalEl.innerHTML = `
-    <div class="login-modal" style="max-width: 560px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding: 0;">
-      <!-- Header -->
-      <div style="background: linear-gradient(135deg, #1e2430 0%, #151821 100%); padding: 18px 24px; border-bottom: 1px solid var(--clr-border); position: relative;">
-        <button id="pay-close-btn" style="position: absolute; right: 18px; top: 18px; background: rgba(255,255,255,0.1); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer;">✕</button>
-        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
-          <span style="font-size: 24px;">🔒</span>
-          <div>
-            <h3 style="font-size: 17px; font-weight: bold; margin: 0; color: white;">FoodDash Secure Checkout</h3>
-            <p style="font-size: 11px; color: var(--clr-text-muted); margin: 0;">256-bit Bank Grade Encrypted Payment</p>
-          </div>
-        </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; background: rgba(255,255,255,0.05); padding: 10px 14px; border-radius: var(--radius-md);">
-          <div>
-            <div style="font-size: 11px; color: var(--clr-text-muted);">Paying to: <b style="color: white;">${esc(restaurantName)}</b></div>
-            <div style="font-size: 11px; color: var(--clr-text-secondary);">${items.length} ${items.length === 1 ? 'item' : 'items'} • Doorstep Delivery</div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-size: 11px; color: var(--clr-text-muted);">Payable Amount</div>
-            <div style="font-size: 22px; font-weight: 800; color: hsl(140, 90%, 65%);">₹${grandTotal}</div>
-          </div>
-        </div>
+    <div class="login-modal" role="dialog" aria-label="Payment" style="max-width: 540px;">
+      <button id="pay-close-btn" class="login-modal__close" aria-label="Close payment">${icon('x')}</button>
+      <h2 class="login-modal__title">Pay ₹${grandTotal}</h2>
+      <p class="login-modal__subtitle">${items.length} ${items.length === 1 ? 'dish' : 'dishes'} from ${esc(restaurantName)}</p>
+
+      <div class="notice" style="margin-block: var(--sp-5); background: var(--clr-accent-bg);">
+        ${icon('info')}
+        <span><b>Test payments.</b> No money is taken here, so please don’t enter real card or bank details.</span>
       </div>
 
-      <!-- Payment Methods Body -->
-      <div style="flex: 1; overflow-y: auto; padding: 16px 22px;">
-        <!-- Payment Tab Selector -->
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px;" id="pay-method-tabs">
-          <button class="filter-chip active" data-method="upi" style="padding: 7px 4px; font-size: 12px; justify-content: center;">⚡ UPI / Apps</button>
-          <button class="filter-chip" data-method="card" style="padding: 7px 4px; font-size: 12px; justify-content: center;">💳 Cards</button>
-          <button class="filter-chip" data-method="paylater" style="padding: 7px 4px; font-size: 12px; justify-content: center;">🕒 Pay Later / Wallets</button>
-          <button class="filter-chip" data-method="netbanking" style="padding: 7px 4px; font-size: 12px; justify-content: center;">🏛️ NetBanking</button>
-          <button class="filter-chip" data-method="mealcard" style="padding: 7px 4px; font-size: 12px; justify-content: center;">🍱 Sodexo / Meal</button>
-          <button class="filter-chip" data-method="cod" style="padding: 7px 4px; font-size: 12px; justify-content: center;">💵 Cash / COD</button>
-        </div>
-
-        <!-- Section 1: UPI / Apps -->
-        <div id="method-upi" class="pay-section">
-          <div style="font-size: 12px; font-weight: 700; color: white; margin-bottom: 8px;">Instant 1-Click UPI Apps</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;">
-            <label class="custom-pay-sub selected" data-sub="gpay" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="upi-app" value="gpay" checked style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🟢 Google Pay</span>
-            </label>
-            <label class="custom-pay-sub" data-sub="phonepe" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="upi-app" value="phonepe" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🟣 PhonePe</span>
-            </label>
-            <label class="custom-pay-sub" data-sub="paytm" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="upi-app" value="paytm" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🔵 Paytm UPI</span>
-            </label>
-            <label class="custom-pay-sub" data-sub="cred" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="upi-app" value="cred" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">⚫ CRED Pay</span>
-            </label>
-          </div>
-
-          <div style="background: rgba(0, 230, 118, 0.06); border: 1px dashed var(--clr-success); border-radius: var(--radius-md); padding: 12px; text-align: center; margin-bottom: 12px;">
-            <div style="font-size: 12px; font-weight: bold; color: var(--clr-text);">Scan QR Code with any UPI App</div>
-            <div style="display: inline-block; background: white; padding: 8px; border-radius: 8px; margin: 8px 0;">
-              <div style="font-size: 40px; line-height: 1;">🏁</div>
-            </div>
-            <div style="font-size: 11px; color: var(--clr-text-muted);">Dynamic UPI QR auto-verifies upon payment</div>
-          </div>
-
-          <div>
-            <label style="font-size: 11px; font-weight: bold; color: var(--clr-text-secondary); text-transform: uppercase;">Or Enter Any UPI ID / VPA</label>
-            <div style="display: flex; gap: 8px; margin-top: 4px;">
-              <input type="text" id="upi-id-input" placeholder="e.g. mobile@okaxis or name@ybl" class="login-modal__input" value="user@okhdfcbank" style="font-size: 13px;" />
-              <button class="btn btn-secondary btn-sm" id="verify-upi-btn" style="white-space: nowrap;">Verify</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 2: Cards -->
-        <div id="method-card" class="pay-section" style="display: none;">
-          <div style="background: linear-gradient(135deg, #2b32b2 0%, #1488cc 100%); border-radius: var(--radius-lg); padding: 14px 18px; color: white; margin-bottom: 14px; box-shadow: var(--shadow-md);">
-            <div style="display: flex; justify-content: space-between; font-size: 11px; opacity: 0.85;">
-              <span>FOODDASH SECURE CARD</span>
-              <span>VISA • MASTERCARD • RUPAY</span>
-            </div>
-            <div style="font-size: 17px; font-family: monospace; letter-spacing: 3px; margin: 14px 0 8px;" id="card-preview-num">•••• •••• •••• 4242</div>
-            <div style="display: flex; justify-content: space-between; font-size: 11px;">
-              <div>
-                <div style="opacity: 0.7; font-size: 10px;">CARD HOLDER</div>
-                <div id="card-preview-name" style="font-weight: bold;">FOODIE EXPLORER</div>
-              </div>
-              <div>
-                <div style="opacity: 0.7; font-size: 10px;">EXPIRES</div>
-                <div id="card-preview-exp" style="font-weight: bold;">12/28</div>
-              </div>
-            </div>
-          </div>
-
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div>
-              <label style="font-size: 11px; color: var(--clr-text-secondary); font-weight: bold;">CARD NUMBER</label>
-              <input type="text" id="card-number" placeholder="4532 •••• •••• ••••" maxlength="19" class="login-modal__input" value="4532 8921 7732 4242" style="font-family: monospace;" />
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div>
-                <label style="font-size: 11px; color: var(--clr-text-secondary); font-weight: bold;">EXPIRY (MM/YY)</label>
-                <input type="text" id="card-expiry" placeholder="12/28" maxlength="5" class="login-modal__input" value="12/28" />
-              </div>
-              <div>
-                <label style="font-size: 11px; color: var(--clr-text-secondary); font-weight: bold;">CVV / CVC</label>
-                <input type="password" id="card-cvv" placeholder="•••" maxlength="4" class="login-modal__input" value="888" />
-              </div>
-            </div>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--clr-text-secondary); cursor: pointer; margin-top: 4px;">
-              <input type="checkbox" checked style="accent-color: var(--clr-primary);" />
-              <span>Securely save this card for faster 1-click checkout (RBI Compliant)</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Section 3: Pay Later & Wallets -->
-        <div id="method-paylater" class="pay-section" style="display: none;">
-          <div style="font-size: 12px; font-weight: 700; color: white; margin-bottom: 8px;">Buy Now, Pay Later (0% Interest)</div>
-          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-            <label class="custom-pay-sub selected" data-sub="simpl" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <input type="radio" name="paylater-opt" value="simpl" checked style="accent-color: var(--clr-primary);" />
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: white;">⚡ Simpl Pay Later</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">1-tap instant approval • Pay bi-monthly</div>
-                </div>
-              </div>
-              <span class="badge" style="background: rgba(0,230,118,0.15); color: #00e676; font-size: 10px;">Approved ₹5,000</span>
-            </label>
-
-            <label class="custom-pay-sub" data-sub="lazypay" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <input type="radio" name="paylater-opt" value="lazypay" style="accent-color: var(--clr-primary);" />
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: white;">💳 LazyPay Credit</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">Pay on 3rd & 18th of every month</div>
-                </div>
-              </div>
-              <span class="badge" style="background: rgba(255,255,255,0.06); font-size: 10px;">Eligible</span>
-            </label>
-          </div>
-
-          <div style="font-size: 12px; font-weight: 700; color: white; margin-bottom: 8px;">Digital Wallets</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <label class="custom-pay-sub" data-sub="amazonpay" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="paylater-opt" value="amazonpay" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">📦 Amazon Pay</span>
-            </label>
-            <label class="custom-pay-sub" data-sub="paytmwallet" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="paylater-opt" value="paytmwallet" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">👛 Paytm Wallet</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Section 4: NetBanking -->
-        <div id="method-netbanking" class="pay-section" style="display: none;">
-          <label style="font-size: 11px; font-weight: bold; color: var(--clr-text-secondary); text-transform: uppercase;">Select Top Banks</label>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 14px;">
-            <label class="custom-bank-chip selected" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="netbank-bank" value="hdfc" checked style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🏛️ HDFC Bank</span>
-            </label>
-            <label class="custom-bank-chip" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="netbank-bank" value="icici" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🏛️ ICICI Bank</span>
-            </label>
-            <label class="custom-bank-chip" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="netbank-bank" value="sbi" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🏛️ State Bank (SBI)</span>
-            </label>
-            <label class="custom-bank-chip" style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <input type="radio" name="netbank-bank" value="axis" style="accent-color: var(--clr-primary);" />
-              <span style="font-size: 12px; font-weight: 600; color: white;">🏛️ Axis Bank</span>
-            </label>
-          </div>
-
-          <label style="font-size: 11px; font-weight: bold; color: var(--clr-text-secondary); text-transform: uppercase;">Or Choose From 50+ Other Banks</label>
-          <select class="login-modal__input" style="margin-top: 4px; font-size: 13px;">
-            <option>Kotak Mahindra Bank</option>
-            <option>Punjab National Bank (PNB)</option>
-            <option>Bank of Baroda</option>
-            <option>Canara Bank</option>
-            <option>Union Bank of India</option>
-            <option>IndusInd Bank</option>
-            <option>IDFC FIRST Bank</option>
-            <option>Federal Bank</option>
-            <option>Yes Bank</option>
-          </select>
-        </div>
-
-        <!-- Section 5: Meal & Corporate Cards -->
-        <div id="method-mealcard" class="pay-section" style="display: none;">
-          <div style="font-size: 12px; font-weight: 700; color: white; margin-bottom: 8px;">Corporate Meal Passes (Tax Saving)</div>
-          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
-            <label class="custom-pay-sub selected" data-sub="sodexo" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <input type="radio" name="mealcard-opt" value="sodexo" checked style="accent-color: var(--clr-primary);" />
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: white;">🍱 Sodexo / Pluxee Meal Card</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">Accepted on all food & beverage items</div>
-                </div>
-              </div>
-              <span class="badge" style="background: rgba(0,230,118,0.15); color: #00e676; font-size: 10px;">Active</span>
-            </label>
-
-            <label class="custom-pay-sub" data-sub="zeta" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 8px; cursor: pointer;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <input type="radio" name="mealcard-opt" value="zeta" style="accent-color: var(--clr-primary);" />
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: white;">💳 Zeta Corporate Card</div>
-                  <div style="font-size: 11px; color: var(--clr-text-muted);">Direct corporate food benefit balance</div>
-                </div>
-              </div>
-              <span class="badge" style="background: rgba(255,255,255,0.06); font-size: 10px;">Active</span>
-            </label>
-          </div>
-
-          <div>
-            <label style="font-size: 11px; color: var(--clr-text-secondary); font-weight: bold;">ENTER MEAL CARD NUMBER</label>
-            <input type="text" placeholder="6071 •••• •••• ••••" maxlength="19" class="login-modal__input" value="6071 9021 4452 9012" style="font-family: monospace; margin-top: 4px;" />
-          </div>
-        </div>
-
-        <!-- Section 6: COD -->
-        <div id="method-cod" class="pay-section" style="display: none;">
-          <div style="background: rgba(255, 179, 0, 0.08); border: 1px solid rgba(255, 179, 0, 0.3); border-radius: var(--radius-md); padding: 14px; text-align: center; margin-bottom: 14px;">
-            <div style="font-size: 28px; margin-bottom: 4px;">💵</div>
-            <h4 style="font-size: 14px; font-weight: bold; margin-bottom: 2px;">Cash or Doorstep UPI on Delivery</h4>
-            <p style="font-size: 12px; color: var(--clr-text-muted); margin: 0;">You can pay cash or scan rider’s QR code when order arrives.</p>
-          </div>
-
-          <div style="margin-bottom: 10px;">
-            <label style="font-size: 11px; font-weight: bold; color: var(--clr-text-secondary); text-transform: uppercase;">Need Change for Cash Payment?</label>
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px;">
-              <button class="filter-chip active change-chip" data-denom="exact" style="font-size: 11px; padding: 6px 2px; justify-content: center;">Exact Cash</button>
-              <button class="filter-chip change-chip" data-denom="100" style="font-size: 11px; padding: 6px 2px; justify-content: center;">Change for ₹100</button>
-              <button class="filter-chip change-chip" data-denom="200" style="font-size: 11px; padding: 6px 2px; justify-content: center;">Change for ₹200</button>
-              <button class="filter-chip change-chip" data-denom="500" style="font-size: 11px; padding: 6px 2px; justify-content: center;">Change for ₹500</button>
-            </div>
-          </div>
-        </div>
+      <div class="cart-drawer__chips" id="pay-method-tabs">
+        ${METHODS.map(m => `<button class="filter-chip ${m.id === selectedMethod ? 'active' : ''}" data-method="${m.id}">${m.label}</button>`).join('')}
       </div>
 
-      <!-- Footer Action -->
-      <div style="padding: 16px 24px; border-top: 1px solid var(--clr-border); background: var(--clr-bg-elevated);" id="pay-footer">
-        <button id="authorize-payment-btn" class="cart-drawer__checkout-btn" style="width: 100%;">
-          <span>🔒 Place Order • ₹${grandTotal}</span>
-        </button>
-      </div>
+      ${METHODS.map(m => `
+        <div id="method-${m.id}" class="pay-section" style="${m.id === selectedMethod ? '' : 'display: none;'}">
+          ${(METHOD_DETAILS[m.id] || optionList)(m)}
+        </div>
+      `).join('')}
+
+      <button id="authorize-payment-btn" class="cart-drawer__checkout-btn">${payLabel}</button>
     </div>
   `;
 
@@ -318,17 +134,16 @@ function renderPaymentPortal() {
       paymentModalEl.querySelectorAll('.change-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       changeDenom = chip.dataset.denom;
-      showToast(`Change requested: ${chip.textContent.trim()}`, '💵');
-    });
+          });
   });
 
   // Verify UPI Button
   paymentModalEl.querySelector('#verify-upi-btn')?.addEventListener('click', () => {
     const val = paymentModalEl.querySelector('#upi-id-input').value.trim();
-    if (val.includes('@')) {
-      showToast(`Verified UPI ID: ${val} (Active)`, '✅');
+    if (/^[\w.-]+@[\w.-]+$/.test(val)) {
+      showToast('That looks like a valid UPI ID');
     } else {
-      showToast('Please enter a valid UPI format (e.g. name@upi)', '⚠️');
+      showToast('A UPI ID looks like name@bank', 'warning');
     }
   });
 
@@ -336,15 +151,15 @@ function renderPaymentPortal() {
   paymentModalEl.querySelector('#authorize-payment-btn').addEventListener('click', async () => {
     const btn = paymentModalEl.querySelector('#authorize-payment-btn');
     btn.disabled = true;
-    btn.innerHTML = `<span>⏳ Authorizing Payment with Bank...</span>`;
+    btn.textContent = 'Placing your order';
 
     try {
       // Step 1: Create Payment Intent (Mock API Call)
       const intentRes = await createPaymentIntent({ amount: currentOrderData.grandTotal, orderId: currentOrderData.id });
       if (!intentRes || !intentRes.success) {
-        showToast('Payment gateway initialization failed.', '❌');
+        showToast('The payment could not start. Try again.', 'x-circle');
         btn.disabled = false;
-        btn.innerHTML = `<span>Secure Checkout • ₹${currentOrderData.grandTotal}</span>`;
+        btn.textContent = payLabel;
         return;
       }
       
@@ -377,9 +192,9 @@ function renderPaymentPortal() {
           renderPaymentPortal();
         } else {
           btn.disabled = false;
-          btn.innerHTML = `<span>Secure Checkout • ₹${currentOrderData.grandTotal}</span>`;
+          btn.textContent = payLabel;
         }
-        showToast(res.message || 'Your order could not be placed. Please try again.', '⚠️', 6000);
+        showToast(res.message || 'Your order could not be placed. Please try again.', 'warning', 6000);
         return;
       }
 
@@ -387,17 +202,15 @@ function renderPaymentPortal() {
       setDashCoins(res.dashCoins);
       clearCart();
 
-      fireFoodConfetti();
       playSuccessChime();
-      showToast(`Order Placed Successfully! 🎉`, '✅', 4000);
       showOrderSuccess(() => {
         if (onOrderCompletedCb) onOrderCompletedCb('home');
       }, res.order);
     } catch (outerErr) {
       console.error('Payment Initialization Error:', outerErr);
-      showToast('Payment Processing Error', '⚠️');
+      showToast('The payment did not go through. Try again.', 'warning');
       btn.disabled = false;
-      btn.innerHTML = `<span>Secure Checkout • ₹${currentOrderData.grandTotal}</span>`;
+      btn.textContent = payLabel;
     }
   });
 }

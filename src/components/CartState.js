@@ -133,6 +133,7 @@ export function getCartMacros() {
 
 import { flyItemToCart } from '../utils/flyingCartAnimation.js';
 import { activeLocation } from '../utils/activeLocation.js';
+import { icon } from '../utils/icons.js';
 
 export function addToCart(item, restaurantId, restaurantName, customization = null) {
   const { cityId, cityName, area } = activeLocation;
@@ -168,7 +169,7 @@ export function addToCart(item, restaurantId, restaurantName, customization = nu
   }
 
   saveCart();
-  flyItemToCart(null, item.image || (item.isVeg ? '🥗' : '🍔'));
+  flyItemToCart(null, item.image || (item.isVeg ? icon('bowl') : icon('hamburger')));
   return cart;
 }
 

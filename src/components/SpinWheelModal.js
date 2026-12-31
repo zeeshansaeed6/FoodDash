@@ -1,5 +1,5 @@
 // ============================================================
-// Gamified "Spin the Wheel" Daily Rewards & DashCoins
+// Daily spin: one prize a day
 // ============================================================
 import { setDashCoins, getDashCoins } from './CartState.js';
 import { showToast } from './Toast.js';
@@ -7,10 +7,20 @@ import { sounds } from '../utils/audio.js';
 import { getCurrentUser, claimDailySpin } from '../api/client.js';
 import { openLoginModal } from './LoginModal.js';
 import { SPIN_REWARDS, SPIN_COOLDOWN_MS } from '../../shared/spinRewards.js';
+import { dialogHtml } from '../utils/dialog.js';
+import { icon } from '../utils/icons.js';
 
 let modalOverlayEl = null;
 let isSpinning = false;
 let countdownInterval = null;
+
+const SLICE_COLOURS = [
+  { fill: '#ffc526', text: '#34123f' },
+  { fill: '#34123f', text: '#ffffff' },
+  { fill: '#1c6b41', text: '#ffffff' },
+  { fill: '#c3232c', text: '#ffffff' }
+];
+const CONFETTI_COLOURS = SLICE_COLOURS.map(c => c.fill);
 
 export function initSpinWheelModal() {
   if (modalOverlayEl) return;
@@ -25,7 +35,7 @@ export function openSpinWheelModal() {
   const user = getCurrentUser();
   if (!user) {
     openLoginModal();
-    showToast('Please sign in to unlock your Daily Lucky Spin 🎡', '🔐');
+    showToast('Sign in to spin', 'lock');
     return;
   }
 
@@ -55,62 +65,22 @@ function renderSpinWheel() {
 
   const currentCoins = getDashCoins();
 
-  modalOverlayEl.innerHTML = `
-    <div class="login-modal spin-modal" style="max-width: 520px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding: 0; position: relative;">
-      <!-- Confetti Canvas -->
-      <canvas id="spin-confetti-canvas" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; z-index: 50;"></canvas>
-
-      <!-- Header -->
-      <div style="background: linear-gradient(135deg, #1b202c 0%, #11141c 100%); padding: 18px 24px; border-bottom: 1px solid var(--clr-border); position: relative;">
-        <button id="spin-close-btn" style="position: absolute; right: 18px; top: 18px; background: rgba(255,255,255,0.08); border-radius: 50%; width: 32px; height: 32px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10;">✕</button>
-        <div style="display: flex; align-items: center; justify-content: space-between; padding-right: 40px;">
-          <div>
-            <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #ffa502; letter-spacing: 1px;">Daily Lucky Draw</div>
-            <h3 style="font-size: 19px; font-weight: 800; color: white; margin: 2px 0 0;">Spin & Win DashCoins!</h3>
-          </div>
-          <div style="background: rgba(255, 165, 2, 0.15); border: 1px solid rgba(255, 165, 2, 0.3); border-radius: var(--radius-full); padding: 4px 12px; display: flex; align-items: center; gap: 6px;">
-            <span>🪙</span>
-            <span style="font-size: 13px; font-weight: 800; color: #ffa502;" id="modal-coin-balance">${currentCoins}</span>
-          </div>
-        </div>
+  modalOverlayEl.innerHTML = dialogHtml({
+    title: 'Daily spin',
+    subtitle: `One free spin every 24 hours. You have <b id="modal-coin-balance">${currentCoins}</b> DashCoins.`,
+    closeId: 'spin-close-btn',
+    width: 460,
+    className: 'spin-modal',
+    body: `
+      <canvas id="spin-confetti-canvas"></canvas>
+      <div class="wheel">
+        <canvas id="lucky-wheel-canvas" width="600" height="600" role="img" aria-label="Prize wheel"></canvas>
+        <span class="wheel__pointer"></span>
       </div>
-
-      <!-- Wheel Body -->
-      <div style="padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, #1e2638 0%, #0e1118 100%);">
-        
-        <!-- Canvas Wheel with Pin -->
-        <div style="position: relative; width: 300px; height: 300px; margin-bottom: 20px;">
-          <canvas id="lucky-wheel-canvas" width="300" height="300" style="width: 300px; height: 300px; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.6));"></canvas>
-          
-          <!-- Center Hub -->
-          <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #ffffff, #dcdde1); border: 4px solid #1e2638; box-shadow: 0 4px 12px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 20px; z-index: 10;">
-            🎁
-          </div>
-
-          <!-- Top Pointer / Arrow -->
-          <div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid #ff4757; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.4)); z-index: 20;"></div>
-        </div>
-
-        <!-- Result Box / Timer Display -->
-        <div id="spin-result-box" style="min-height: 54px; text-align: center; margin-bottom: 16px;">
-          ${isOnCooldown ? `
-            <div style="background: rgba(255, 165, 2, 0.12); border: 1px solid rgba(255, 165, 2, 0.3); border-radius: 10px; padding: 8px 16px;">
-              <div style="font-size: 13px; font-weight: bold; color: #ffa502;" id="spin-countdown-display">⏳ Next free spin in calculating...</div>
-              <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">Come back daily for fresh DashCoins & free dishes!</div>
-            </div>
-          ` : `
-            <div style="font-size: 13px; color: var(--clr-text-muted);">You get 1 free lucky spin every 24 hours! Ready to try your luck?</div>
-          `}
-        </div>
-
-        <!-- Spin Action Button -->
-        <button class="btn btn-primary" id="spin-wheel-btn" ${isOnCooldown ? 'disabled style="padding: 14px 36px; font-size: 15px; font-weight: 800; border-radius: var(--radius-full); background: #475569; color: #94a3b8; border: none; cursor: not-allowed; text-transform: uppercase; letter-spacing: 1px;"' : 'style="padding: 14px 36px; font-size: 16px; font-weight: 800; border-radius: var(--radius-full); background: linear-gradient(135deg, #ffa502, #ff4757); border: none; box-shadow: 0 8px 25px rgba(255, 71, 87, 0.4); text-transform: uppercase; letter-spacing: 1px; cursor: pointer;"'}>
-          ${isOnCooldown ? '⏳ Already Spun Today' : '🎯 Spin Now'}
-        </button>
-
-      </div>
-    </div>
-  `;
+      <div id="spin-result-box" role="status">${isOnCooldown ? '<p id="spin-countdown-display"></p>' : ''}</div>
+    `,
+    footer: `<button class="btn btn-primary btn-lg" id="spin-wheel-btn" ${isOnCooldown ? 'disabled' : ''}>${isOnCooldown ? 'Come back tomorrow' : 'Spin the wheel'}</button>`
+  });
 
   // Draw initial wheel
   const canvas = modalOverlayEl.querySelector('#lucky-wheel-canvas');
@@ -135,7 +105,7 @@ function renderSpinWheel() {
         const hours = Math.floor(remaining / (1000 * 60 * 60));
         const mins = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
         const secs = Math.floor((remaining % (1000 * 60)) / 1000);
-        timerEl.textContent = `⏳ Next free spin in ${hours}h ${mins}m ${secs}s`;
+        timerEl.textContent = `Next free spin in ${hours}h ${mins}m ${secs}s`;
       }
     };
     updateCountdown();
@@ -151,15 +121,14 @@ function renderSpinWheel() {
       if (isSpinning) return;
       isSpinning = true;
       spinBtn.disabled = true;
-      spinBtn.style.opacity = '0.5';
-      spinBtn.textContent = 'Spinning...';
+      spinBtn.textContent = 'Spinning';
 
       const spin = await claimDailySpin();
       if (!spin.success) {
         isSpinning = false;
         // The server knows about spins made on other devices
         if (spin.nextSpinAt) localStorage.setItem(storageKey, spin.nextSpinAt - SPIN_COOLDOWN_MS);
-        showToast(spin.message, '⚠️');
+        showToast(spin.message, 'warning');
         renderSpinWheel();
         return;
       }
@@ -196,10 +165,8 @@ function renderSpinWheel() {
           requestAnimationFrame(animateSpin);
         } else {
           isSpinning = false;
-          spinBtn.textContent = '🎉 Claimed!';
-          spinBtn.style.background = '#2ed573';
-          spinBtn.style.cursor = 'default';
-          
+          spinBtn.textContent = 'Come back tomorrow';
+
           sounds.playWinCoin();
           triggerConfetti();
 
@@ -210,13 +177,9 @@ function renderSpinWheel() {
           }
 
           resultBox.innerHTML = `
-            <div style="background: rgba(46, 213, 115, 0.15); border: 1px solid #2ed573; border-radius: 10px; padding: 10px 16px; animation: scaleIn 0.3s ease;">
-              <div style="font-weight: 800; font-size: 15px; color: #2ed573;">🎉 Congratulations! You won ${winningReward.label}</div>
-              <div style="font-size: 12px; color: white; margin-top: 2px;">${winningReward.desc}</div>
-            </div>
+            <p><b>You won ${winningReward.label}</b></p>
+            <p>${winningReward.desc.replace('!', '')}</p>
           `;
-
-          showToast(`You won ${winningReward.label}! 24h timer started ⏳`, '🎁');
         }
       }
 
@@ -226,11 +189,11 @@ function renderSpinWheel() {
 }
 
 function drawWheel(ctx, rotation) {
-  const width = 300;
-  const height = 300;
+  const width = 600;
+  const height = 600;
   const cx = width / 2;
   const cy = height / 2;
-  const radius = 135;
+  const radius = 290;
   const numSlices = SPIN_REWARDS.length;
   const sliceAngle = (2 * Math.PI) / numSlices;
 
@@ -251,35 +214,25 @@ function drawWheel(ctx, rotation) {
     ctx.arc(0, 0, radius, start, end);
     ctx.closePath();
 
-    ctx.fillStyle = reward.color;
+    const { fill, text } = SLICE_COLOURS[i % SLICE_COLOURS.length];
+    ctx.fillStyle = fill;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#1e2638';
-    ctx.stroke();
 
     // Text Label
     ctx.save();
     ctx.rotate(start + sliceAngle / 2);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 13px Inter, sans-serif';
-    ctx.shadowColor = 'rgba(0,0,0,0.6)';
-    ctx.shadowBlur = 4;
-    ctx.fillText(reward.label, radius - 20, 5);
+    ctx.fillStyle = text;
+    ctx.font = "700 27px 'Anek Latin Variable', sans-serif";
+    ctx.fillText(reward.label.replace('OFF', 'off').replace('MEGA', 'off').replace('1-Mo', '1 month'), radius - 26, 9);
     ctx.restore();
   }
-
-  // Outer Gold Border Ring
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, 2 * Math.PI);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#ffa502';
-  ctx.stroke();
 
   ctx.restore();
 }
 
 function triggerConfetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = modalOverlayEl?.querySelector('#spin-confetti-canvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -292,7 +245,7 @@ function triggerConfetti() {
     vx: (Math.random() - 0.5) * 12,
     vy: (Math.random() - 0.7) * 14,
     size: 4 + Math.random() * 6,
-    color: ['#ff4757', '#ffa502', '#2ed573', '#3742fa', '#9b5de5', '#ffffff'][Math.floor(Math.random() * 6)],
+    color: CONFETTI_COLOURS[Math.floor(Math.random() * CONFETTI_COLOURS.length)],
     alpha: 1,
     rotation: Math.random() * Math.PI * 2
   }));

@@ -1,44 +1,25 @@
 // ============================================================
-// Floating Sticky Cart Bar Component
+// Cart bar that stays within reach while you browse
 // ============================================================
 import { getCartCount, getCartTotal, onCartChange } from './CartState.js';
 
 export function createFloatingCartBar(onOpenCart) {
-  const bar = document.createElement('div');
+  const bar = document.createElement('button');
   bar.className = 'floating-cart-bar';
   bar.id = 'floating-cart-bar';
-  bar.setAttribute('role', 'button');
-  bar.setAttribute('tabindex', '0');
 
   function update() {
     const count = getCartCount();
-    const total = getCartTotal();
+    bar.classList.toggle('visible', count > 0);
+    if (count === 0) return;
 
-    if (count > 0) {
-      bar.innerHTML = `
-        <div class="floating-cart-bar__info">
-          <span class="floating-cart-bar__count">${count} ${count === 1 ? 'item' : 'items'}</span>
-          <span style="font-weight: bold; font-size: 16px;">₹${total}</span>
-        </div>
-        <div class="floating-cart-bar__action">
-          <span>View Cart</span>
-          <span>🛒 →</span>
-        </div>
-      `;
-      bar.classList.add('visible');
-    } else {
-      bar.classList.remove('visible');
-    }
+    bar.innerHTML = `
+      <span>${count} ${count === 1 ? 'item' : 'items'}, <b>₹${getCartTotal()}</b></span>
+      <span class="floating-cart-bar__action">View cart</span>
+    `;
   }
 
   bar.addEventListener('click', onOpenCart);
-  bar.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onOpenCart();
-    }
-  });
-
   onCartChange(update);
   update();
 

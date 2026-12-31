@@ -1,9 +1,10 @@
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { getRestaurantCoverImage } from '../utils/foodImages.js';
-import { getRestaurantLogo } from '../utils/restaurantLogos.js';
 import { openTableBookingModal } from './TableBookingModal.js';
 import { esc } from '../utils/escapeHtml.js';
+import { offerText } from '../utils/text.js';
+import { icon } from '../utils/icons.js';
 
 function getFavorites() {
   try {
@@ -13,117 +14,63 @@ function getFavorites() {
   }
 }
 
-async function toggleFavorite(id, e) {
-  e.stopPropagation();
+function toggleFavorite(id) {
   sounds.playPop();
-  let favs = getFavorites();
+  const favs = getFavorites();
   const isFav = favs.includes(id);
-  if (isFav) {
-    favs = favs.filter(favId => favId !== id);
-    showToast('Removed from favorites', '💔');
-  } else {
-    favs.push(id);
-    showToast('Saved to your favorites! ❤️', '❤️');
-  }
-  localStorage.setItem('fooddash_favs', JSON.stringify(favs));
+  localStorage.setItem('fooddash_favs', JSON.stringify(isFav ? favs.filter(favId => favId !== id) : [...favs, id]));
+  showToast(isFav ? 'Removed from favourites' : 'Saved to favourites', isFav ? 'heart' : 'heart-fill');
 
-  // Sync to backend
-  try {
-    fetch(`/api/restaurants/user/favorites/${id}`, { method: 'POST' });
-  } catch (err) {}
+  // The list above is what the page uses; the account copy is best effort
+  fetch(`/api/restaurants/user/favorites/${id}`, { method: 'POST' }).catch(() => {});
 
   return !isFav;
 }
 
-export function renderRestaurantCard(restaurant, onClick) {
+export function renderRestaurantCard(restaurant, onClick, { isLead = false } = {}) {
   const card = document.createElement('article');
-  card.className = 'restaurant-card animate-on-scroll';
+  const isClosed = restaurant.isOutletOpen === false;
+  card.className = `restaurant-card ${isLead ? 'restaurant-card--lead' : ''} ${isClosed ? 'is-closed' : ''}`;
   card.id = `restaurant-card-${restaurant.id}`;
-  card.setAttribute('role', 'button');
-  card.setAttribute('tabindex', '0');
-  card.setAttribute('aria-label', `${restaurant.name} — ${restaurant.rating} stars, ${restaurant.deliveryTime}`);
 
   const isFav = getFavorites().includes(restaurant.id);
-  const restImg = (restaurant.image && !restaurant.image.includes('/images/rest'))
+  const photo = (restaurant.image && !restaurant.image.includes('/images/rest'))
     ? restaurant.image
     : getRestaurantCoverImage(restaurant.name, restaurant.cuisines);
 
-  const brand = getRestaurantLogo(restaurant.name);
-
   card.innerHTML = `
     <div class="restaurant-card__image-wrap">
-      <img
-        class="restaurant-card__image"
-        src="${esc(restImg)}"
-        alt="${esc(restaurant.name)}"
-        loading="lazy"
-      />
-      <div class="restaurant-card__gradient"></div>
-      ${restaurant.isPromoted ? `<span class="restaurant-card__promoted">Promoted</span>` : ''}
-      ${restaurant.isNew ? `<span class="restaurant-card__promoted" style="background: var(--clr-accent); color: white;">New</span>` : ''}
-      <button class="restaurant-card__fav-btn ${isFav ? 'is-fav' : ''}" aria-label="Favorite ${esc(restaurant.name)}">
-        ${isFav ? '❤️' : '🤍'}
+      <img class="restaurant-card__image" src="${esc(photo)}" data-food="${esc(`${restaurant.name} ${restaurant.cuisines.join(' ')}`)}" alt="" loading="lazy" />
+      ${isClosed ? '<span class="restaurant-card__closed">Closed now</span>' : ''}
+      ${restaurant.offer ? `<span class="restaurant-card__offer">${esc(offerText(restaurant.offer))}</span>` : ''}
+      <button class="restaurant-card__fav-btn ${isFav ? 'is-fav' : ''}" aria-label="Favourite ${esc(restaurant.name)}" aria-pressed="${isFav}">
+        ${icon(isFav ? 'heart-fill' : 'heart')}
       </button>
-      ${restaurant.offer ? `<span class="restaurant-card__offer">${esc(restaurant.offer)}</span>` : ''}
-      <span style="position: absolute; bottom: 8px; left: 8px; font-size: 10px; font-weight: 700; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); color: #4ade80; padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(74,222,128,0.3);">🪑 Dine-in</span>
-
-      <!-- Floating Real Restaurant Brand Logo Badge -->
-      <div class="restaurant-card__logo-badge" style="position: absolute; bottom: -14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; background: ${brand.bgColor}; border: 2.5px solid white; box-shadow: 0 4px 14px rgba(0,0,0,0.5), 0 0 10px rgba(255,107,0,0.3); display: flex; align-items: center; justify-content: center; overflow: hidden; z-index: 10; transform: translateZ(35px);">
-        ${brand.logoUrl ? `
-          <img src="${esc(brand.logoUrl)}" alt="${esc(brand.name)} Logo" style="width: 80%; height: 80%; object-fit: contain;" />
-        ` : `
-          <span style="font-size: 13px; font-weight: 900; color: ${brand.color};">${esc(brand.initials)}</span>
-        `}
-      </div>
     </div>
-    <div class="restaurant-card__info" style="padding-top: 18px;">
-      <div class="restaurant-card__header">
-        <h3 class="restaurant-card__name" style="display: flex; align-items: center; gap: 5px;">
-          ${esc(restaurant.name)}
-          ${brand.isKnownBrand ? `<span title="Official Brand Outlet" style="color: #38bdf8; font-size: 13px;">✓</span>` : ''}
-        </h3>
-        <div class="restaurant-card__rating">
-          ★ ${esc(restaurant.rating)}
-        </div>
-      </div>
-      <p class="restaurant-card__cuisines">${esc(restaurant.cuisines.join(' • '))}</p>
-      <div class="restaurant-card__meta">
-        <span class="restaurant-card__meta-item">⚡ ${esc(restaurant.deliveryTime)}</span>
-        <span class="restaurant-card__meta-item">📍 ${esc(restaurant.distance)}</span>
-        <span class="restaurant-card__meta-item">₹${esc(restaurant.priceForTwo)} for two</span>
-      </div>
-      <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--clr-border); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-        <button class="btn btn-secondary btn-sm card-book-btn" style="padding: 4px 10px; font-size: 11px; border-radius: var(--radius-full); display: flex; align-items: center; gap: 4px;" title="Reserve a table">
-          <span>🍽️</span> Book Table
-        </button>
-        <button class="btn btn-primary btn-sm" style="padding: 4px 14px; font-size: 12px; border-radius: var(--radius-full);" aria-label="View menu for ${esc(restaurant.name)}">
-          ${restaurant.isOutletOpen === false ? 'Closed now' : 'Order Now →'}
-        </button>
-      </div>
+    <div class="restaurant-card__info">
+      <h3 class="restaurant-card__name"><button class="restaurant-card__open" style="text-align: left;">${esc(restaurant.name)}</button></h3>
+      <span class="rating" aria-label="Rated ${esc(restaurant.rating)} out of 5">${icon('star-fill')} ${esc(restaurant.rating)}</span>
+      <p class="restaurant-card__cuisines">${esc(restaurant.cuisines.join(', '))}</p>
+      <p class="restaurant-card__meta"><b>${esc(restaurant.deliveryTime)}</b>, ${esc(restaurant.distance)} away, ₹${esc(restaurant.priceForTwo)} for two</p>
+      <button class="card-book-btn">Book a table</button>
     </div>
   `;
 
-  // Favorite button listener
   const favBtn = card.querySelector('.restaurant-card__fav-btn');
   favBtn.addEventListener('click', (e) => {
-    const newState = toggleFavorite(restaurant.id, e);
-    favBtn.classList.toggle('is-fav', newState);
-    favBtn.innerHTML = newState ? '❤️' : '🤍';
+    e.stopPropagation();
+    const isNowFav = toggleFavorite(restaurant.id);
+    favBtn.classList.toggle('is-fav', isNowFav);
+    favBtn.setAttribute('aria-pressed', isNowFav);
+    favBtn.innerHTML = icon(isNowFav ? 'heart-fill' : 'heart');
   });
 
-  // Direct Book Table action
-  card.querySelector('.card-book-btn')?.addEventListener('click', (e) => {
+  card.querySelector('.card-book-btn').addEventListener('click', (e) => {
     e.stopPropagation();
     openTableBookingModal(restaurant);
   });
 
   card.addEventListener('click', () => onClick(restaurant.id));
-  card.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onClick(restaurant.id);
-    }
-  });
 
   return card;
 }

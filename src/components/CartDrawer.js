@@ -22,7 +22,11 @@ import { loadGoogleMapsApi } from '../utils/googleMaps.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
-import { calculateBill, checkPromo } from '../../shared/pricing.js';
+import { PROMOS, calculateBill, checkPromo } from '../../shared/pricing.js';
+import { icon } from '../utils/icons.js';
+
+const INSTRUCTIONS = ['Leave at door', 'Avoid calling', 'Do not ring bell', 'Leave with security', 'Call before arrival'];
+const DELIVERY_SLOTS = ['Today: 7:30 PM - 8:00 PM', 'Today: 8:30 PM - 9:00 PM', 'Tomorrow: 1:00 PM - 1:30 PM', 'Tomorrow: 8:00 PM - 8:30 PM'];
 
 let isOpen = false;
 let drawerEl = null;
@@ -98,21 +102,14 @@ function renderDrawerContent(onGoHome) {
   if (count === 0) {
     drawerEl.innerHTML = `
       <div class="cart-drawer__header">
-        <h2 class="cart-drawer__title">Your Cart</h2>
-        <button class="cart-drawer__close" id="cart-close-btn" aria-label="Close cart">✕</button>
+        <h2 class="cart-drawer__title">Cart</h2>
+        <button class="icon-btn" id="cart-close-btn" aria-label="Close cart">${icon('x')}</button>
       </div>
       <div class="cart-drawer__empty">
-        <div class="cart-drawer__empty-icon">🛒</div>
-        <div class="cart-drawer__empty-text">Your cart is empty</div>
-        <div class="cart-drawer__empty-sub">Add some delicious dishes with custom options to get started.</div>
-        
-        <div style="margin-top: 24px; padding: 16px; background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 12px; text-align: left; width: 100%;">
-          <div style="display: flex; align-items: center; justify-content: space-between;">
-            <div style="font-weight: 700; font-size: 13px; color: white;">👥 Ordering with Friends?</div>
-            <button class="btn btn-primary btn-sm" id="empty-cart-group-btn" style="padding: 6px 12px; font-size: 11px;">Start Room</button>
-          </div>
-          <p style="font-size: 11px; color: var(--clr-text-muted); margin: 6px 0 0;">Create a group order room and split the bill with 1-click UPI links.</p>
-        </div>
+        <div class="empty-plate"></div>
+        <h3 class="cart-section__title" style="margin: 0;">Nothing on your plate yet</h3>
+        <p style="color: var(--clr-text-secondary);">Dishes you add show up here.</p>
+        <button class="btn btn-outline" id="empty-cart-group-btn">${icon('users')} Start a group order</button>
       </div>
     `;
 
@@ -146,277 +143,143 @@ function renderDrawerContent(onGoHome) {
 
     const foodImg = (item.image && !item.image.includes('/images/rest')) ? item.image : getFoodImage(item.name, '', item.isVeg);
 
+    const notes = [
+      custom && `${custom.size}, ${custom.spice}`,
+      custom?.addons?.length && `With ${custom.addons.join(', ')}`,
+      custom?.instructions && `Note: ${custom.instructions}`,
+      item.participant && `For ${item.participant}`
+    ].filter(Boolean);
+
     return `
-      <div class="cart-drawer__item" data-key="${esc(itemKey)}" style="display: flex; gap: 10px; align-items: flex-start;">
-        <img src="${esc(foodImg)}" alt="${esc(item.name)}" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--clr-border); flex-shrink: 0; margin-top: 2px;" />
-        <div class="cart-drawer__item-info" style="flex: 1;">
+      <div class="cart-drawer__item" data-key="${esc(itemKey)}">
+        <img src="${esc(foodImg)}" data-food="${esc(item.name)}" alt="" />
+        <div>
           <div class="cart-drawer__item-name">
-            <span class="veg-indicator ${item.isVeg ? '' : 'nonveg'}" style="width:12px;height:12px;"></span>
+            <span class="veg-indicator ${item.isVeg ? '' : 'nonveg'}" role="img" aria-label="${item.isVeg ? 'Veg' : 'Non-veg'}"></span>
             <span>${esc(item.name)}</span>
           </div>
-          
-          <!-- Customization Tags -->
-          ${custom ? `
-            <div style="font-size: 11px; color: var(--clr-text-muted); margin: 3px 0; display: flex; flex-direction: column; gap: 2px;">
-              <div><b>Size:</b> ${esc(custom.size)} • <b>Spice:</b> ${esc(custom.spice)}</div>
-              ${custom.addons && custom.addons.length ? `<div><b>Add-ons:</b> ${esc(custom.addons.join(', '))}</div>` : ''}
-              ${custom.instructions ? `<div style="color: #ffb703;"><i>Note: "${esc(custom.instructions)}"</i></div>` : ''}
-            </div>
-          ` : ''}
-
-          <!-- Group Participant Badge -->
-          ${item.participant ? `
-            <div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0, 180, 216, 0.15); color: #00b4d8; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-top: 2px;">
-              👤 ${esc(item.participant)}
-            </div>
-          ` : ''}
-
-          <div class="cart-drawer__item-price">₹${price} each</div>
+          ${notes.map(note => `<div class="cart-drawer__item-note">${esc(note)}</div>`).join('')}
+          <button class="cart-drawer__item-note" data-action="delete" data-key="${esc(itemKey)}" aria-label="Remove ${esc(item.name)}" style="text-decoration: underline; text-underline-offset: 3px; padding: 6px 0;">Remove</button>
         </div>
-
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <div class="cart-drawer__item-controls">
-            <button class="cart-drawer__item-btn" data-action="decrease" data-key="${esc(itemKey)}" aria-label="Decrease quantity">−</button>
-            <span class="cart-drawer__item-qty">${esc(item.qty)}</span>
-            <button class="cart-drawer__item-btn" data-action="increase" data-key="${esc(itemKey)}" aria-label="Increase quantity">+</button>
+        <div class="cart-drawer__item-side">
+          <div class="stepper">
+            <button data-action="decrease" data-key="${esc(itemKey)}" aria-label="One less ${esc(item.name)}">${icon('minus')}</button>
+            <span>${esc(item.qty)}</span>
+            <button data-action="increase" data-key="${esc(itemKey)}" aria-label="One more ${esc(item.name)}">${icon('plus')}</button>
           </div>
           <div class="cart-drawer__item-total">₹${price * item.qty}</div>
-          <button class="btn btn-ghost" data-action="delete" data-key="${esc(itemKey)}" title="Remove item" style="padding: 4px 6px; color: #ff5252; font-size: 15px; cursor: pointer;">
-            🗑️
-          </button>
         </div>
       </div>
     `;
   }).join('');
 
+  const chip = (group, value, label, isActive) => `<button class="cart-chip ${isActive ? 'active' : ''}" data-${group}="${value}" aria-pressed="${isActive}">${label}</button>`;
+  const speed = (id, name, detail) => `
+    <button class="choice ${selectedDeliverySpeed === id ? 'active' : ''}" id="speed-${id}-btn" aria-pressed="${selectedDeliverySpeed === id}">${name}<small>${detail}</small></button>
+  `;
+  const billRow = (label, amount, className = '') => `<div class="cart-drawer__bill-row ${className}"><span>${label}</span><span>${amount}</span></div>`;
+
+  // Every change redraws the drawer, so put the scroll back where it was
+  const scrollTop = drawerEl.querySelector('.cart-drawer__scroll-area')?.scrollTop || 0;
   drawerEl.innerHTML = `
-    <div class="cart-drawer__header" style="display: flex; align-items: center; justify-content: space-between;">
-      <h2 class="cart-drawer__title">Your Cart (${count})</h2>
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <button id="clear-all-cart-btn" class="btn btn-ghost btn-sm" style="font-size: 11px; color: #ff5252;">
-          Clear Cart
-        </button>
-        <button class="cart-drawer__close" id="cart-close-btn" aria-label="Close cart">✕</button>
-      </div>
+    <div class="cart-drawer__header">
+      <h2 class="cart-drawer__title">Cart <div class="cart-drawer__restaurant">${esc(cart.restaurantName)}, to ${esc(loc.fullTitle)}</div></h2>
+      <button id="clear-all-cart-btn" class="btn btn-ghost btn-sm">Empty cart</button>
+      <button class="icon-btn" id="cart-close-btn" aria-label="Close cart">${icon('x')}</button>
     </div>
 
-    <!-- Active Restaurant Info & Group Banner -->
-    <div class="cart-drawer__restaurant" style="position: relative;">
-      <div class="cart-drawer__restaurant-name">🏪 ${esc(cart.restaurantName)}</div>
-      <div style="font-size: 11px; color: var(--clr-text-muted);">Delivering to: ${esc(loc.fullTitle)}</div>
+    <div class="cart-drawer__scroll-area">
+      <section class="cart-section" style="padding-block: var(--sp-2) var(--sp-4);">
+        <div class="cart-drawer__items">${itemsHtml}</div>
+        <p class="cart-drawer__nutrition">About ${macros.calories} kcal, with ${macros.protein} g protein, ${macros.carbs} g carbs and ${macros.fats} g fat.</p>
+        ${group ? `
+          <button class="btn btn-outline btn-sm" id="cart-group-modal-btn" style="margin-top: var(--sp-3);">${icon('users')} ${esc(group.roomName)}: split the bill between ${group.participants.length}</button>
+        ` : `
+          <button class="btn btn-outline btn-sm" id="cart-start-group-btn" style="margin-top: var(--sp-3);">${icon('users')} Make it a group order</button>
+        `}
+      </section>
 
-      ${group ? `
-        <div style="margin-top: 8px; background: rgba(0, 180, 216, 0.12); border: 1px solid rgba(0, 180, 216, 0.3); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <div style="font-size: 11px; font-weight: 800; color: #00b4d8;">👥 Group Order Active: ${esc(group.roomName)}</div>
-            <div style="font-size: 10px; color: var(--clr-text-muted);">${group.participants.length} squad members ordered</div>
+      <section class="cart-section">
+        <h3 class="cart-section__title">Coupon</h3>
+        ${discount > 0 ? `
+          <div class="coupon-applied">
+            <span>${icon('check')} ${esc(appliedCouponCode)} takes off ₹${discount}</span>
+            <button id="remove-coupon-btn">Remove</button>
           </div>
-          <button class="btn btn-secondary btn-sm" id="cart-group-modal-btn" style="padding: 4px 8px; font-size: 10px;">
-            Split Bill 🧾
-          </button>
+        ` : `
+          <form class="coupon-form" id="coupon-form">
+            <input type="text" class="login-modal__input" id="coupon-input" placeholder="Enter a code" aria-label="Coupon code" autocomplete="off" />
+            <button class="btn btn-outline" id="apply-coupon-btn">Apply</button>
+          </form>
+        `}
+        <div class="cart-drawer__chips" id="quick-coupons-wrap">
+          ${PROMOS.map(p => chip('code', p.code, p.code, appliedCouponCode === p.code)).join('')}
         </div>
-      ` : `
-        <button class="btn btn-ghost btn-sm" id="cart-start-group-btn" style="margin-top: 6px; font-size: 11px; color: #00b4d8; padding: 2px 0;">
-          + Invite Friends & Split Bill
-        </button>
-      `}
-    </div>
+        ${availableCoins >= 50 ? `
+          <label class="check-row" style="margin-top: var(--sp-3);">
+            <input type="checkbox" id="redeem-coins-checkbox" ${isRedeemingCoins ? 'checked' : ''} />
+            <span>Use DashCoins<small>You have ${availableCoins}, worth ₹${maxCoinDiscount} on this order</small></span>
+          </label>
+        ` : ''}
+      </section>
 
-    <div class="cart-drawer__scroll-area" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column;">
-    <!-- Live Macro Nutrition Summary Bar -->
-    <div style="background: rgba(0,0,0,0.3); border-top: 1px solid var(--clr-border); border-bottom: 1px solid var(--clr-border); padding: 8px 16px; display: flex; justify-content: space-around; font-size: 11px;">
-      <div><span style="color: var(--clr-text-muted);">⚡ Kcal:</span> <b style="color: #ffb703;">${macros.calories}</b></div>
-      <div><span style="color: var(--clr-text-muted);">💪 Protein:</span> <b style="color: #00e676;">${macros.protein}g</b></div>
-      <div><span style="color: var(--clr-text-muted);">🌾 Carbs:</span> <b style="color: #00b4d8;">${macros.carbs}g</b></div>
-      <div><span style="color: var(--clr-text-muted);">🥑 Fats:</span> <b style="color: #e0aaff;">${macros.fats}g</b></div>
-    </div>
-
-    <!-- Delivery Speed Selection -->
-    <div class="cart-drawer__instructions" style="background: var(--clr-surface); margin: 12px 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--clr-border);">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-        <span style="font-size: 12px; font-weight: 700; color: white;">🚀 Delivery Speed & Timing</span>
-        <span style="font-size: 11px; color: var(--clr-primary); font-weight: 600;">${selectedDeliverySpeed === 'priority' ? 'Priority 15-20m' : selectedDeliverySpeed === 'eco' ? 'Eco-Saver 45m' : 'Standard 30m'}</span>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px;">
-        <button class="cart-chip ${selectedDeliverySpeed === 'priority' ? 'active' : ''}" id="speed-priority-btn" style="font-size: 11px; padding: 6px 4px; justify-content: center; flex-direction: column; gap: 2px;">
-          <span>🚀 Priority</span>
-          <span style="font-size: 9px; opacity: 0.8;">15-20m (+₹29)</span>
-        </button>
-        <button class="cart-chip ${selectedDeliverySpeed === 'standard' ? 'active' : ''}" id="speed-standard-btn" style="font-size: 11px; padding: 6px 4px; justify-content: center; flex-direction: column; gap: 2px;">
-          <span>🛵 Standard</span>
-          <span style="font-size: 9px; opacity: 0.8;">30-40m (₹0)</span>
-        </button>
-        <button class="cart-chip ${selectedDeliverySpeed === 'eco' ? 'active' : ''}" id="speed-eco-btn" style="font-size: 11px; padding: 6px 4px; justify-content: center; flex-direction: column; gap: 2px;">
-          <span>🌿 Eco-Saver</span>
-          <span style="font-size: 9px; opacity: 0.8; color: #00e676;">45m (-₹10)</span>
-        </button>
-      </div>
-
-      <div style="display: flex; gap: 6px; margin-top: 4px;">
-        <button class="cart-chip ${schedule.mode === 'asap' ? 'active' : ''}" id="sched-asap-btn" style="font-size: 10px; padding: 4px 8px; flex: 1; justify-content: center;">⚡ Instant Now</button>
-        <button class="cart-chip ${schedule.mode === 'scheduled' ? 'active' : ''}" id="sched-later-btn" style="font-size: 10px; padding: 4px 8px; flex: 1; justify-content: center;">📅 Later Slot</button>
-      </div>
-
-      ${schedule.mode === 'scheduled' ? `
-        <div style="margin-top: 8px; display: flex; gap: 6px;">
-          <select id="sched-slot-select" class="login-modal__input" style="padding: 6px 8px; font-size: 12px;">
-            <option value="Today: 7:30 PM - 8:00 PM">Today: 7:30 PM - 8:00 PM</option>
-            <option value="Today: 8:30 PM - 9:00 PM">Today: 8:30 PM - 9:00 PM</option>
-            <option value="Tomorrow: 1:00 PM - 1:30 PM">Tomorrow: 1:00 PM - 1:30 PM</option>
-            <option value="Tomorrow: 8:00 PM - 8:30 PM">Tomorrow: 8:00 PM - 8:30 PM</option>
+      <section class="cart-section">
+        <h3 class="cart-section__title">When</h3>
+        <div class="choice-row">
+          ${speed('priority', 'Priority', '15 to 20 min, ₹29')}
+          ${speed('standard', 'Standard', '30 to 40 min')}
+          ${speed('eco', 'No rush', '45 min, ₹10 off')}
+        </div>
+        <div class="cart-drawer__chips" style="margin-top: var(--sp-3);">
+          <button class="cart-chip ${schedule.mode === 'asap' ? 'active' : ''}" id="sched-asap-btn">Now</button>
+          <button class="cart-chip ${schedule.mode === 'scheduled' ? 'active' : ''}" id="sched-later-btn">Pick a time</button>
+        </div>
+        ${schedule.mode === 'scheduled' ? `
+          <select id="sched-slot-select" class="login-modal__input" aria-label="Delivery time" style="margin-top: var(--sp-3);">
+            ${DELIVERY_SLOTS.map(slot => `<option ${slot === schedule.timeSlot ? 'selected' : ''}>${slot}</option>`).join('')}
           </select>
-        </div>
-      ` : ''}
-    </div>
+        ` : ''}
+      </section>
 
-    <div class="cart-drawer__items" style="flex: none; overflow: visible;">
-      ${itemsHtml}
-    </div>
-
-    <!-- Packaging & Eco Preferences -->
-    <div style="margin: 0 16px 12px; background: rgba(0, 230, 118, 0.05); border: 1px dashed rgba(0, 230, 118, 0.25); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;">
-      <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: white; cursor: pointer;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span>🌱</span>
-          <span>Don't send plastic cutlery & napkins</span>
+      <section class="cart-section">
+        <h3 class="cart-section__title">For the rider</h3>
+        <div class="cart-drawer__chips" id="instructions-chips">
+          ${INSTRUCTIONS.map(text => chip('val', text, text, selectedInstruction === text)).join('')}
         </div>
-        <input type="checkbox" id="eco-cutlery-chk" ${isNoCutlery ? 'checked' : ''} style="accent-color: #00e676; width: 15px; height: 15px;" />
-      </label>
-      <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: white; cursor: pointer;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span>🎁</span>
-          <span>Gift packaging & personal note (+₹15)</span>
+        <h3 class="cart-section__title" style="margin-top: var(--sp-5);">Tip</h3>
+        <div class="cart-drawer__chips" id="tip-chips">
+          ${[0, 20, 30, 50, 100].map(tip => chip('tip', tip, tip ? `₹${tip}` : 'No tip', tipAmount === tip)).join('')}
         </div>
-        <input type="checkbox" id="gift-pack-chk" ${isGiftPackaging ? 'checked' : ''} style="accent-color: var(--clr-primary); width: 15px; height: 15px;" />
-      </label>
-    </div>
-
-    <!-- DashCoins Loyalty Wallet Switch -->
-    ${availableCoins >= 50 ? `
-      <div style="margin: 0 16px 12px; background: linear-gradient(135deg, rgba(255, 165, 2, 0.1), rgba(255, 71, 87, 0.1)); border: 1px solid rgba(255, 165, 2, 0.3); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 20px;">🪙</span>
-          <div>
-            <div style="font-size: 12px; font-weight: 700; color: #ffa502;">Redeem DashCoins (${availableCoins} coins)</div>
-            <div style="font-size: 10px; color: var(--clr-text-muted);">Save up to ₹${maxCoinDiscount} on this order</div>
-          </div>
-        </div>
-        <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: white;">
-          <input type="checkbox" id="redeem-coins-checkbox" ${isRedeemingCoins ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #ffa502;" />
-          <span>${isRedeemingCoins ? `-₹${maxCoinDiscount}` : 'Apply'}</span>
+        <label class="check-row" style="margin-top: var(--sp-3);">
+          <input type="checkbox" id="eco-cutlery-chk" ${isNoCutlery ? 'checked' : ''} /><span>Skip plastic cutlery and napkins</span>
         </label>
-      </div>
-    ` : ''}
+        <label class="check-row">
+          <input type="checkbox" id="gift-pack-chk" ${isGiftPackaging ? 'checked' : ''} /><span>Gift wrap it for ₹15</span>
+        </label>
+      </section>
 
-    <!-- Live 1-Click Coupons -->
-    <div class="cart-drawer__instructions">
-      <div class="cart-drawer__instructions-title">✨ Available Coupons</div>
-      <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;" id="quick-coupons-wrap">
-        <button class="cart-chip ${appliedCouponCode === 'WELCOME50' ? 'active' : ''}" data-code="WELCOME50">🏷️ WELCOME50 (₹50 OFF)</button>
-        <button class="cart-chip ${appliedCouponCode === 'SPIN50' ? 'active' : ''}" data-code="SPIN50">🎯 SPIN50 (50% OFF)</button>
-        <button class="cart-chip ${appliedCouponCode === 'TASTY20' ? 'active' : ''}" data-code="TASTY20">🏷️ TASTY20 (20% OFF)</button>
-        <button class="cart-chip ${appliedCouponCode === 'PARTY40' ? 'active' : ''}" data-code="PARTY40">🏷️ PARTY40 (40% OFF)</button>
-        <button class="cart-chip ${appliedCouponCode === 'FLAT100' ? 'active' : ''}" data-code="FLAT100">🏷️ FLAT100 (₹100 OFF)</button>
-      </div>
+      <section class="cart-section" style="border-bottom: none;">
+        <h3 class="cart-section__title">Bill</h3>
+        ${billRow('Dishes', `₹${total}`)}
+        ${billRow('Delivery', deliveryFee === 0 ? 'Free' : `₹${deliveryFee}`)}
+        ${speedFee > 0 ? billRow('Priority delivery', `₹${speedFee}`) : ''}
+        ${speedFee < 0 ? billRow('No rush', `−₹${Math.abs(speedFee)}`, 'discount') : ''}
+        ${isGiftPackaging ? billRow('Gift wrap', '₹15') : ''}
+        ${billRow('Platform fee', `₹${platformFee}`)}
+        ${billRow('GST and restaurant charges', `₹${tax}`)}
+        ${tipAmount > 0 ? billRow('Tip', `₹${tipAmount}`) : ''}
+        ${discount > 0 ? billRow(`Coupon ${esc(appliedCouponCode)}`, `−₹${discount}`, 'discount') : ''}
+        ${coinsDiscount > 0 ? billRow('DashCoins', `−₹${coinsDiscount}`, 'discount') : ''}
+        ${billRow('To pay', `₹${grandTotal}`, 'total')}
+      </section>
     </div>
 
-    <div class="cart-drawer__coupon">
-      <div class="cart-drawer__coupon-input-group">
-        <input type="text" class="cart-drawer__coupon-input" id="coupon-input" placeholder="Enter promo code" value="${esc(appliedCouponCode)}" aria-label="Coupon code" />
-        <button class="btn btn-ghost btn-sm" id="apply-coupon-btn">Apply</button>
-      </div>
-      ${discount > 0 ? `
-        <div style="font-size: 12px; color: var(--clr-success); margin-top: 6px; display: flex; justify-content: space-between;">
-          <span>✅ Code <b>${esc(appliedCouponCode)}</b> applied (-₹${discount})</span>
-          <button id="remove-coupon-btn" style="background: none; border: none; color: #ff5252; cursor: pointer; font-size: 11px;">Remove</button>
-        </div>
-      ` : ''}
-    </div>
-
-    <div class="cart-drawer__instructions">
-      <div class="cart-drawer__instructions-title">🚪 Doorstep & Rider Instructions</div>
-      <div class="cart-drawer__chips" id="instructions-chips" style="display: flex; flex-wrap: wrap; gap: 6px;">
-        <button class="cart-chip ${selectedInstruction === 'Leave at door' ? 'active' : ''}" data-val="Leave at door">🚪 Leave at door</button>
-        <button class="cart-chip ${selectedInstruction === 'Avoid calling' ? 'active' : ''}" data-val="Avoid calling">🔕 Avoid calling</button>
-        <button class="cart-chip ${selectedInstruction === 'Do not ring bell' ? 'active' : ''}" data-val="Do not ring bell">🤫 Don't ring bell</button>
-        <button class="cart-chip ${selectedInstruction === 'Leave with security' ? 'active' : ''}" data-val="Leave with security">🏢 Leave with security</button>
-        <button class="cart-chip ${selectedInstruction === 'Call before arrival' ? 'active' : ''}" data-val="Call before arrival">📞 Call before arrival</button>
-      </div>
-    </div>
-
-    <div class="cart-drawer__instructions">
-      <div class="cart-drawer__instructions-title">❤️ Tip your delivery hero</div>
-      <div class="cart-drawer__chips" id="tip-chips">
-        <button class="cart-chip ${tipAmount === 0 ? 'active' : ''}" data-tip="0">No Tip</button>
-        <button class="cart-chip ${tipAmount === 20 ? 'active' : ''}" data-tip="20">₹20</button>
-        <button class="cart-chip ${tipAmount === 30 ? 'active' : ''}" data-tip="30">₹30 ❤️</button>
-        <button class="cart-chip ${tipAmount === 50 ? 'active' : ''}" data-tip="50">₹50 🌟</button>
-        <button class="cart-chip ${tipAmount === 100 ? 'active' : ''}" data-tip="100">₹100 👑</button>
-      </div>
-    </div>
-
-    <div class="cart-drawer__bill">
-      <div class="cart-drawer__bill-title">Bill Details</div>
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">Item Total</span>
-        <span>₹${total}</span>
-      </div>
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">Delivery Fee</span>
-        <span>${deliveryFee === 0 ? '<span style="color: var(--clr-success); font-weight: bold;">FREE</span>' : '₹' + deliveryFee}</span>
-      </div>
-      ${speedFee !== 0 ? `
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">${selectedDeliverySpeed === 'priority' ? '🚀 Priority Express Fee' : '🌿 Eco-Saver Discount'}</span>
-        <span style="color: ${speedFee < 0 ? 'var(--clr-success)' : 'inherit'};">${speedFee < 0 ? '-₹' + Math.abs(speedFee) : '+₹' + speedFee}</span>
-      </div>
-      ` : ''}
-      ${isGiftPackaging ? `
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">🎁 Gift Packaging & Note</span>
-        <span>+₹15</span>
-      </div>
-      ` : ''}
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">Platform Fee</span>
-        <span>₹${platformFee}</span>
-      </div>
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">GST & Restaurant Charges</span>
-        <span>₹${tax}</span>
-      </div>
-      ${tipAmount > 0 ? `
-      <div class="cart-drawer__bill-row">
-        <span class="cart-drawer__bill-label">Delivery Partner Tip</span>
-        <span>₹${tipAmount}</span>
-      </div>
-      ` : ''}
-      ${discount > 0 ? `
-      <div class="cart-drawer__bill-row discount">
-        <span class="cart-drawer__bill-label">Promo Discount (${esc(appliedCouponCode)})</span>
-        <span>-₹${discount}</span>
-      </div>
-      ` : ''}
-      ${coinsDiscount > 0 ? `
-      <div class="cart-drawer__bill-row discount" style="color: #ffa502;">
-        <span class="cart-drawer__bill-label">🪙 DashCoins Redeemed</span>
-        <span>-₹${coinsDiscount}</span>
-      </div>
-      ` : ''}
-      <div class="cart-drawer__bill-row total">
-        <span class="cart-drawer__bill-label">To Pay</span>
-        <span>₹${grandTotal}</span>
-      </div>
-    </div>
-
-    </div> <!-- /cart-drawer__scroll-area -->
     <div class="cart-drawer__footer">
-      <button class="cart-drawer__checkout-btn" id="proceed-to-pay-btn">
-        <span>Proceed to Pay</span>
-        <span>₹${grandTotal} 💳 →</span>
-      </button>
+      <button class="cart-drawer__checkout-btn" id="proceed-to-pay-btn">Go to payment, ₹${grandTotal}</button>
     </div>
   `;
+
+  drawerEl.querySelector('.cart-drawer__scroll-area').scrollTop = scrollTop;
 
   // Bind close & clear
   drawerEl.querySelector('#cart-close-btn')?.addEventListener('click', closeCartDrawer);
@@ -424,7 +287,7 @@ function renderDrawerContent(onGoHome) {
   drawerEl.querySelector('#clear-all-cart-btn')?.addEventListener('click', () => {
     clearCart();
     sounds.playPop();
-    showToast('Cart cleared', '🗑️');
+    showToast('Cart emptied', 'trash');
   });
 
   // Group modal triggers
@@ -457,7 +320,7 @@ function renderDrawerContent(onGoHome) {
   // Eco & Gift checkboxes
   drawerEl.querySelector('#eco-cutlery-chk')?.addEventListener('change', (e) => {
     isNoCutlery = e.target.checked;
-    showToast(isNoCutlery ? 'No cutlery opted (Eco Hero! 🌿)' : 'Cutlery requested', '🍴');
+    showToast(isNoCutlery ? 'No cutlery will be sent' : 'Cutlery will be sent', 'fork-knife');
   });
   drawerEl.querySelector('#gift-pack-chk')?.addEventListener('change', (e) => {
     isGiftPackaging = e.target.checked;
@@ -471,7 +334,7 @@ function renderDrawerContent(onGoHome) {
     renderDrawerContent(onGoHome);
   });
   drawerEl.querySelector('#sched-later-btn')?.addEventListener('click', () => {
-    setDeliverySchedule({ mode: 'scheduled', timeSlot: 'Today: 8:00 PM - 8:30 PM' });
+    setDeliverySchedule({ mode: 'scheduled', timeSlot: DELIVERY_SLOTS[0] });
     renderDrawerContent(onGoHome);
   });
   drawerEl.querySelector('#sched-slot-select')?.addEventListener('change', (e) => {
@@ -489,8 +352,10 @@ function renderDrawerContent(onGoHome) {
   drawerEl.querySelectorAll('#instructions-chips .cart-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       selectedInstruction = chip.dataset.val;
-      drawerEl.querySelectorAll('#instructions-chips .cart-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
+      drawerEl.querySelectorAll('#instructions-chips .cart-chip').forEach(c => {
+        c.classList.toggle('active', c === chip);
+        c.setAttribute('aria-pressed', c === chip);
+      });
     });
   });
 
@@ -511,7 +376,8 @@ function renderDrawerContent(onGoHome) {
   });
 
   // Coupon input apply button
-  drawerEl.querySelector('#apply-coupon-btn')?.addEventListener('click', () => {
+  drawerEl.querySelector('#coupon-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
     const code = drawerEl.querySelector('#coupon-input')?.value?.trim();
     if (code) {
       applyCoupon(code, total, onGoHome);
@@ -521,7 +387,7 @@ function renderDrawerContent(onGoHome) {
   // Remove coupon button
   drawerEl.querySelector('#remove-coupon-btn')?.addEventListener('click', () => {
     appliedCouponCode = '';
-    showToast('Coupon removed', 'ℹ️');
+    showToast('Coupon removed', 'info');
     renderDrawerContent(onGoHome);
   });
 
@@ -542,7 +408,7 @@ function renderDrawerContent(onGoHome) {
         if (item) {
           updateItemQty(key, -999);
           sounds.playPop();
-          showToast(`Removed ${item.name} from cart`, '🗑️');
+          showToast(`Removed ${item.name} from cart`, 'trash');
         }
       }
     });
@@ -554,14 +420,14 @@ function renderDrawerContent(onGoHome) {
     if (!user) {
       closeCartDrawer();
       openLoginModal();
-      showToast('Please sign in or register to place your order 🔐', '👤');
+      showToast('Sign in to place your order', 'user');
       return;
     }
 
     const checkoutBtn = drawerEl.querySelector('#proceed-to-pay-btn');
     const loc = getActiveDeliveryLocation() || { lat: 12.9352, lng: 77.6245, fullTitle: 'Bangalore' };
     const originalBtnText = checkoutBtn.innerHTML;
-    checkoutBtn.innerHTML = 'Locating Outlet... 🛰️';
+    checkoutBtn.innerHTML = 'Finding the kitchen';
     checkoutBtn.disabled = true;
 
     // Use Google Maps Places API to find a real nearby outlet
@@ -643,11 +509,11 @@ function renderDrawerContent(onGoHome) {
 function applyCoupon(code, itemTotal, onGoHome) {
   const promo = checkPromo(code, itemTotal);
   if (!promo.success) {
-    showToast(promo.message, '⚠️');
+    showToast(promo.message, 'warning');
     return;
   }
   appliedCouponCode = promo.code;
   sounds.playSuccess();
-  showToast(promo.message, '🎉');
+  showToast(promo.message, 'ticket');
   renderDrawerContent(onGoHome);
 }

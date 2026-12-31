@@ -2,16 +2,23 @@
 // Location Selector Modal (Real-Time GPS, Map Pin Dropper & Search)
 // ============================================================
 import { showToast } from './Toast.js';
-import { getPopularCities, searchLocations } from '../api/client.js';
+import { getCurrentUser, getPopularCities, searchLocations } from '../api/client.js';
 import { mountInteractivePinDropper } from '../utils/googleMaps.js';
 import { esc } from '../utils/escapeHtml.js';
 import { activeLocation, setActiveLocation } from '../utils/activeLocation.js';
+import { addressLine } from '../utils/savedAddress.js';
+import { dialogHtml } from '../utils/dialog.js';
+import { icon } from '../utils/icons.js';
 
 export function getActiveDeliveryLocation() {
   return activeLocation;
 }
 
 let onLocationChangeCb = null;
+let showSavedAddresses = () => {};
+
+const GPS_LABEL = `${icon('crosshair')} Use my location`;
+const CITIES = [['all', 'All cities'], ['bangalore', 'Bangalore'], ['mumbai', 'Mumbai'], ['delhi', 'Delhi NCR'], ['hyderabad', 'Hyderabad'], ['pune', 'Pune'], ['chennai', 'Chennai'], ['kolkata', 'Kolkata']];
 
 export function createLocationModal(onChange) {
   onLocationChangeCb = onChange;
@@ -19,67 +26,32 @@ export function createLocationModal(onChange) {
   overlay.className = 'login-overlay';
   overlay.id = 'location-overlay';
 
-  overlay.innerHTML = `
-    <div class="location-modal" id="location-modal" style="max-height: 90vh; max-width: 580px; display: flex; flex-direction: column;">
-      <button class="login-modal__close" id="location-close-btn" aria-label="Close location picker">✕</button>
-      
-      <div style="margin-bottom: 10px;">
-        <h2 style="font-family: var(--ff-heading); font-size: var(--fs-xl); font-weight: var(--fw-bold); margin-bottom: 2px;">
-          Set Real-Time Delivery Location
-        </h2>
-        <p style="font-size: var(--fs-xs); color: var(--clr-text-muted);">
-          Detect live GPS, drag map pin, or search any city worldwide
-        </p>
+  overlay.innerHTML = dialogHtml({
+    title: 'Where should we deliver?',
+    closeId: 'location-close-btn',
+    width: 560,
+    body: `
+      <div class="field-icon">
+        ${icon('search')}
+        <input type="text" id="location-search-input" placeholder="Area, street or city" aria-label="Area, street or city" class="login-modal__input" autocomplete="off" />
       </div>
 
-      <!-- Real-Time GPS Detection Action -->
-      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-        <button id="gps-detect-btn" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; background: rgba(0, 230, 118, 0.14); border: 1.5px solid var(--clr-success); border-radius: var(--radius-md); color: hsl(140, 90%, 65%); font-weight: bold; font-size: 13px; cursor: pointer; transition: transform 0.2s;">
-          <span style="font-size: 16px;">🎯</span> Detect Live GPS Location
-        </button>
-        <button id="toggle-map-pin-btn" class="btn btn-secondary btn-sm" style="font-size: 12px; white-space: nowrap; border-radius: var(--radius-md);">
-          🗺️ Pin on Map
-        </button>
+      <div class="cart-drawer__chips">
+        <button class="btn btn-outline btn-sm" id="gps-detect-btn">${GPS_LABEL}</button>
+        <button class="btn btn-outline btn-sm" id="toggle-map-pin-btn" aria-expanded="false">${icon('map-trifold')} <span>Choose on the map</span></button>
       </div>
 
-      <!-- Interactive Pin Dropper Map Container -->
-      <div id="pindrop-map-wrapper" style="margin-bottom: 12px; display: block;">
-        <!-- Mounted dynamically -->
+      <div id="pindrop-map-wrapper" hidden></div>
+
+      <div id="saved-addresses" hidden></div>
+
+      <div class="chip-scroll" id="city-pills">
+        ${CITIES.map(([id, name]) => `<button class="filter-chip ${id === 'all' ? 'active' : ''}" data-city="${id}">${name}</button>`).join('')}
       </div>
 
-      <div style="position: relative; margin-bottom: 12px;">
-        <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--clr-text-muted);">🔍</span>
-        <input
-          type="text"
-          id="location-search-input"
-          placeholder="Search street, area, city (e.g. 'KPHB Hyderabad', 'Indiranagar')..."
-          class="login-modal__input"
-          style="width: 100%; padding-left: 36px; font-size: 13px;"
-          autocomplete="off"
-        />
-      </div>
-
-      <div style="display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;" id="city-pills">
-        <button class="filter-chip active" data-city="all">All Cities</button>
-        <button class="filter-chip" data-city="bangalore">Bangalore</button>
-        <button class="filter-chip" data-city="mumbai">Mumbai</button>
-        <button class="filter-chip" data-city="delhi">Delhi NCR</button>
-        <button class="filter-chip" data-city="hyderabad">Hyderabad</button>
-        <button class="filter-chip" data-city="pune">Pune</button>
-        <button class="filter-chip" data-city="chennai">Chennai</button>
-        <button class="filter-chip" data-city="kolkata">Kolkata</button>
-      </div>
-
-      <div id="location-results-container" style="flex: 1; overflow-y: auto; padding-right: 4px; max-height: 220px;">
-        <div id="location-list">
-          <div style="font-size: 11px; font-weight: bold; color: var(--clr-text-muted); text-transform: uppercase; margin-bottom: 6px;">
-            Popular Locations & Neighborhoods
-          </div>
-          <!-- Loaded dynamically -->
-        </div>
-      </div>
-    </div>
-  `;
+      <div id="location-results-container"><div id="location-list"></div></div>
+    `
+  });
 
   document.body.appendChild(overlay);
 
@@ -98,39 +70,43 @@ export function createLocationModal(onChange) {
 
   // Mount Pin Dropper
   let pinDropperMap = null;
-  mountInteractivePinDropper(mapWrapper, {
+  let pinDebounce;
+  const mountMap = () => mountInteractivePinDropper(mapWrapper, {
     initialPos: { lat: activeLocation.lat || 12.9716, lng: activeLocation.lng || 77.5946, address: activeLocation.fullTitle },
-    onPinChange: async (coords) => {
+    onPinChange: (coords) => {
       activeLocation.lat = coords.lat;
       activeLocation.lng = coords.lng;
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lng}&zoom=18&addressdetails=1`);
-        const data = await res.json();
-        if (data && data.address) {
-          const city = data.address.city || data.address.state_district || data.address.town || 'Nearby';
-          const area = data.address.suburb || data.address.neighbourhood || data.address.road || city;
-          activeLocation.area = area;
-          activeLocation.cityName = city;
-          activeLocation.fullTitle = `${area}, ${city}`;
-        }
-      } catch (e) {}
+      clearTimeout(pinDebounce);
+      pinDebounce = setTimeout(() => nameTheSpot(coords), 500);
     }
   }).then(res => {
-    if (res && res.map) {
-      pinDropperMap = res.map;
-    }
+    if (res && res.map) pinDropperMap = res.map;
   });
 
+  async function nameTheSpot({ lat, lng }) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+      const { address } = await res.json();
+      if (!address) return;
+      const city = address.city || address.state_district || address.town || 'Nearby';
+      const area = address.suburb || address.neighbourhood || address.road || city;
+      Object.assign(activeLocation, { area, cityName: city, fullTitle: `${area}, ${city}` });
+    } catch (e) {
+      console.warn('Could not name this spot:', e);
+    }
+  }
+
   toggleMapBtn.addEventListener('click', () => {
-    const isHidden = mapWrapper.style.display === 'none';
-    mapWrapper.style.display = isHidden ? 'block' : 'none';
-    toggleMapBtn.textContent = isHidden ? '🗺️ Hide Map' : '🗺️ Pin on Map';
+    mapWrapper.hidden = !mapWrapper.hidden;
+    toggleMapBtn.querySelector('span').textContent = mapWrapper.hidden ? 'Choose on the map' : 'Hide the map';
+    toggleMapBtn.setAttribute('aria-expanded', !mapWrapper.hidden);
+    if (!mapWrapper.hidden && !mapWrapper.children.length) mountMap();
   });
 
   // Real-Time GPS Geolocation & Reverse Geocoding
   gpsBtn.addEventListener('click', () => {
     gpsBtn.disabled = true;
-    gpsBtn.innerHTML = `<span>🛰️</span> Locking GPS coordinates...`;
+    gpsBtn.innerHTML = `${icon('crosshair')} Finding you`;
 
     const handleSuccess = async (latitude, longitude) => {
       activeLocation.lat = latitude;
@@ -149,22 +125,22 @@ export function createLocationModal(onChange) {
         const area = data.address.suburb || data.address.neighbourhood || data.address.road || city;
         const fullTitle = `${area}, ${city}`;
 
-        activeLocation.cityId = city.toLowerCase().replace(/\\s+/g, '_');
+        activeLocation.cityId = city.toLowerCase().replace(/\s+/g, '_');
         activeLocation.cityName = city;
         activeLocation.area = area;
         activeLocation.fullTitle = fullTitle;
 
-        showToast(`📍 Real-Time GPS Locked: ${fullTitle}`, '✅', 4000);
+        showToast(`Delivering to ${fullTitle}`, 'map-pin');
       } catch (e) {
-        const fallbackTitle = `GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
+        const fallbackTitle = 'Your current location';
         activeLocation.cityId = 'gps_loc';
         activeLocation.cityName = 'Current Location';
         activeLocation.area = '';
         activeLocation.fullTitle = fallbackTitle;
-        showToast(`📍 Located at ${fallbackTitle}`, '✅');
+        showToast('Delivering to your current location', 'map-pin');
       } finally {
         gpsBtn.disabled = false;
-        gpsBtn.innerHTML = `<span style="font-size: 16px;">🎯</span> Detect Live GPS Location`;
+        gpsBtn.innerHTML = GPS_LABEL;
         closeLocationModal();
         if (onLocationChangeCb) onLocationChangeCb(activeLocation);
       }
@@ -172,8 +148,8 @@ export function createLocationModal(onChange) {
 
     const handleError = () => {
       gpsBtn.disabled = false;
-      gpsBtn.innerHTML = `<span style="font-size: 16px;">🎯</span> Detect Live GPS Location`;
-      showToast('Could not lock GPS. Please pick a city or tap the map.', '⚠️');
+      gpsBtn.innerHTML = GPS_LABEL;
+      showToast('We couldn’t find you. Allow location access, or pick an area below.', 'warning');
     };
 
     if (window.ReactNativeWebView) {
@@ -197,7 +173,6 @@ export function createLocationModal(onChange) {
     }
 
     if (!navigator.geolocation) {
-      showToast('Geolocation is not supported by your browser', '⚠️');
       handleError();
       return;
     }
@@ -235,25 +210,23 @@ export function createLocationModal(onChange) {
   function renderLocationItems(items) {
     if (items.length === 0) {
       resultsList.innerHTML = `
-        <div style="text-align: center; padding: 24px; color: var(--clr-text-muted);">
-          No locations found. Press enter to deliver to custom address.
-        </div>
+        <p>No match in our list. Press Enter to deliver there anyway.</p>
       `;
       return;
     }
 
     resultsList.innerHTML = items.map(item => `
-      <div class="location-item ${item.title === activeLocation.fullTitle ? 'active' : ''}" 
+      <button class="location-item ${item.title === activeLocation.fullTitle ? 'active' : ''}" 
            data-cityid="${esc(item.cityId || 'custom')}"
            data-cityname="${esc(item.cityName || item.title)}"
            data-area="${esc(item.area || '')}"
            data-title="${esc(item.title)}">
-        <span class="location-item__icon">📍</span>
+        <span class="location-item__icon">${icon('map-pin')}</span>
         <div>
           <div class="location-item__title">${esc(item.title)}</div>
-          <div class="location-item__desc">${esc(item.subtitle || 'Delivery Available')}</div>
+          ${item.subtitle ? `<div class="location-item__desc">${esc(item.subtitle)}</div>` : ''}
         </div>
-      </div>
+      </button>
     `).join('');
 
     resultsList.querySelectorAll('.location-item').forEach(item => {
@@ -272,7 +245,7 @@ export function createLocationModal(onChange) {
   function setLocation(loc) {
     setActiveLocation(loc);
     if (onLocationChangeCb) onLocationChangeCb(activeLocation);
-    showToast(`Delivering to ${loc.fullTitle}`, '📍', 3000);
+    showToast(`Delivering to ${loc.fullTitle}`, 'map-pin');
     closeLocationModal();
   }
 
@@ -319,12 +292,37 @@ export function createLocationModal(onChange) {
     });
   });
 
+  showSavedAddresses = () => {
+    const addresses = getCurrentUser()?.addresses || [];
+    const list = overlay.querySelector('#saved-addresses');
+    list.hidden = addresses.length === 0;
+    list.innerHTML = addresses.map((addr, i) => `
+      <button class="location-item ${addressLine(addr) === activeLocation.fullTitle ? 'active' : ''}" data-index="${i}">
+        <span class="location-item__icon">${icon('house')}</span>
+        <div>
+          <div class="location-item__title">${esc(addr.label)}</div>
+          <div class="location-item__desc">${esc(addressLine(addr))}</div>
+        </div>
+      </button>
+    `).join('');
+    list.querySelectorAll('.location-item').forEach(item => item.addEventListener('click', () => {
+      const addr = addresses[item.dataset.index];
+      setLocation({
+        cityId: addr.city.toLowerCase().replace(/\s+/g, '_'),
+        cityName: addr.city,
+        area: addr.area,
+        fullTitle: addressLine(addr)
+      });
+    }));
+  };
+
   loadPopularLocations();
 }
 
 export function openLocationModal() {
   const overlay = document.getElementById('location-overlay');
   if (overlay) {
+    showSavedAddresses();
     overlay.classList.add('active');
     document.body.style.overflow = 'hidden';
     overlay.querySelector('#location-search-input')?.focus();
