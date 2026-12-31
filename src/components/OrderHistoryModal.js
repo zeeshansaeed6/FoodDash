@@ -1,6 +1,7 @@
 import { fetchOrderHistory } from '../api/client.js';
 import { openLiveTracking } from './LiveTrackingModal.js';
 import { showToast } from './Toast.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function createOrderHistoryModal() {
   const overlay = document.createElement('div');
@@ -52,23 +53,23 @@ export async function openOrderHistoryModal() {
       <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
           <div>
-            <div style="font-weight: bold; font-size: 15px; color: var(--clr-text);">🏪 ${order.restaurantName}</div>
-            <div style="font-size: 11px; color: var(--clr-text-muted);">Order #${order.id} • ${new Date(order.createdAt).toLocaleDateString()} at ${new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+            <div style="font-weight: bold; font-size: 15px; color: var(--clr-text);">🏪 ${esc(order.restaurantName)}</div>
+            <div style="font-size: 11px; color: var(--clr-text-muted);">Order #${esc(order.id)} • ${esc(new Date(order.createdAt).toLocaleDateString())} at ${esc(new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
           </div>
           <span class="badge ${order.status === 'delivered' ? 'badge-success' : 'badge-accent'}" style="text-transform: capitalize;">
-            ${order.status.replace(/_/g, ' ')}
+            ${esc(order.status.replace(/_/g, ' '))}
           </span>
         </div>
 
         <div style="font-size: 13px; color: var(--clr-text-secondary); margin: 8px 0; border-top: 1px dashed var(--clr-border); border-bottom: 1px dashed var(--clr-border); padding: 8px 0;">
-          ${order.items.map(item => `<div style="display: flex; justify-content: space-between;"><span>${item.qty}x ${item.name}</span> <span>₹${item.price * item.qty}</span></div>`).join('')}
+          ${order.items.map(item => `<div style="display: flex; justify-content: space-between;"><span>${esc(item.qty)}x ${esc(item.name)}</span> <span>₹${esc(item.price * item.qty)}</span></div>`).join('')}
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
           <div>
-            <span style="color: var(--clr-text-muted);">Total Paid:</span> <b style="color: var(--clr-text);">₹${order.bill?.grandTotal || 0}</b>
+            <span style="color: var(--clr-text-muted);">Total Paid:</span> <b style="color: var(--clr-text);">₹${esc(order.bill?.grandTotal || 0)}</b>
           </div>
-          <button class="btn btn-secondary btn-sm track-order-history-btn" data-id="${order.id}" style="font-size: 12px; display: flex; align-items: center; gap: 4px;">
+          <button class="btn btn-secondary btn-sm track-order-history-btn" data-id="${esc(order.id)}" style="font-size: 12px; display: flex; align-items: center; gap: 4px;">
             🗺️ Track GPS
           </button>
         </div>

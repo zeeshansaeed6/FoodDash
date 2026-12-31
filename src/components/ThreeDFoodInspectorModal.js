@@ -1,6 +1,7 @@
 import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
 import { getFoodImage } from '../utils/foodImages.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let inspectorModalEl = null;
 
@@ -49,7 +50,7 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
           <span style="background: linear-gradient(135deg, #ff6b00, #ec4899); color: white; padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 900; letter-spacing: 0.5px;">
             ✨ 3D INTERACTIVE DISH SHOWCASE
           </span>
-          <h2 style="font-size: 18px; font-weight: 800; margin: 0; color: white;">${item.name}</h2>
+          <h2 style="font-size: 18px; font-weight: 800; margin: 0; color: white;">${esc(item.name)}</h2>
         </div>
         <button id="btn-3d-close" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer;">✕</button>
       </div>
@@ -69,8 +70,8 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
           <!-- 3D Floating Hero Dish Circle -->
           <div id="inspector-3d-dish-target" style="width: 190px; height: 190px; border-radius: 50%; padding: 6px; background: linear-gradient(135deg, #ff6b00, #ec4899); box-shadow: 0 20px 45px rgba(0,0,0,0.6), 0 0 35px rgba(255,107,0,0.5); animation: float3DHero 5s ease-in-out infinite; transform-style: preserve-3d; transition: transform 0.2s ease-out; margin-bottom: 20px;">
             <img
-              src="${item.image || getFoodImage(item.name, 'Main Course', item.isVeg)}"
-              alt="${item.name}"
+              src="${esc(item.image || getFoodImage(item.name, 'Main Course', item.isVeg))}"
+              alt="${esc(item.name)}"
               style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 3px solid rgba(255,255,255,0.9);"
             />
           </div>
@@ -104,14 +105,14 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
           <div>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
               <div>
-                <span style="font-size: 13px; color: var(--clr-text-muted);">🏪 ${rest.name}</span>
-                <div style="font-size: 11px; color: #4ade80; font-weight: 700;">⏱️ ${rest.deliveryTime} • ⭐ ${rest.rating}</div>
+                <span style="font-size: 13px; color: var(--clr-text-muted);">🏪 ${esc(rest.name)}</span>
+                <div style="font-size: 11px; color: #4ade80; font-weight: 700;">⏱️ ${esc(rest.deliveryTime)} • ⭐ ${esc(rest.rating)}</div>
               </div>
-              <span style="font-size: 24px; font-weight: 900; color: #4ade80;">₹${item.price}</span>
+              <span style="font-size: 24px; font-weight: 900; color: #4ade80;">₹${esc(item.price)}</span>
             </div>
 
             <p style="font-size: 13px; color: var(--clr-text-muted); line-height: 1.5; margin-bottom: 18px;">
-              ${item.desc}
+              ${esc(item.desc)}
             </p>
 
             <!-- 3D Macro Nutritional Breakdown -->
@@ -121,19 +122,19 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px;">
               <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 10px; text-align: center;">
                 <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Energy</div>
-                <div style="font-size: 15px; font-weight: 900; color: white;">${item.calories || 520} kcal</div>
+                <div style="font-size: 15px; font-weight: 900; color: white;">${esc(item.calories || 520)} kcal</div>
               </div>
               <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 10px; text-align: center;">
                 <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Protein</div>
-                <div style="font-size: 15px; font-weight: 900; color: #38bdf8;">${item.protein || 28}g</div>
+                <div style="font-size: 15px; font-weight: 900; color: #38bdf8;">${esc(item.protein || 28)}g</div>
               </div>
               <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 10px; text-align: center;">
                 <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Carbs</div>
-                <div style="font-size: 15px; font-weight: 900; color: #fbbf24;">${item.carbs || 44}g</div>
+                <div style="font-size: 15px; font-weight: 900; color: #fbbf24;">${esc(item.carbs || 44)}g</div>
               </div>
               <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); padding: 10px; text-align: center;">
                 <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Fats</div>
-                <div style="font-size: 15px; font-weight: 900; color: #f87171;">${item.fats || 18}g</div>
+                <div style="font-size: 15px; font-weight: 900; color: #f87171;">${esc(item.fats || 18)}g</div>
               </div>
             </div>
 
@@ -149,7 +150,7 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
           <!-- Add to Cart Action -->
           <div>
             <button class="btn btn-primary" id="btn-3d-add-cart" style="width: 100%; padding: 14px; font-size: 15px; font-weight: 800; border-radius: var(--radius-md); background: linear-gradient(135deg, #10b981, #059669); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 20px rgba(16, 185, 129, 0.45);">
-              <span>⚡</span> Add to Cart • ₹${item.price}
+              <span>⚡</span> Add to Cart • ₹${esc(item.price)}
             </button>
           </div>
         </div>

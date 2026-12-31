@@ -8,7 +8,7 @@ import { HYDERABAD_FULL_RESTAURANTS, TOP_BRAND_CHAINS_FULL } from './fullMenusDa
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DB_FILE = path.join(__dirname, 'db_data.json');
+const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'db_data.json');
 
 const IMG = '/images';
 
@@ -961,6 +961,15 @@ class Database {
     return this.users.find(u => u.phone === phone);
   }
 
+  findUserByEmail(email) {
+    const wanted = email.trim().toLowerCase();
+    return this.users.find(u => u.email?.toLowerCase() === wanted);
+  }
+
+  findUserByGoogleId(googleId) {
+    return this.users.find(u => u.googleId === googleId);
+  }
+
   findUserById(id) {
     return this.users.find(u => u.id === id);
   }
@@ -1055,6 +1064,7 @@ class Database {
   saveOTP(phone, otp) {
     this.otpStore.set(phone, {
       otp,
+      attemptsLeft: 5,
       expiresAt: Date.now() + 5 * 60 * 1000 // 5 min expiry
     });
   }
@@ -1066,16 +1076,22 @@ class Database {
       this.otpStore.delete(phone);
       return false;
     }
-    const isValid = entry.otp === otp || otp === '1234';
-    if (isValid) this.otpStore.delete(phone);
+    const isValid = entry.otp === otp;
+    entry.attemptsLeft -= 1;
+    if (isValid || entry.attemptsLeft === 0) this.otpStore.delete(phone);
     return isValid;
   }
 
   // Restaurant Partner & Menu methods
   addRestaurant(data) {
-    const newId = 1000 + Math.floor(Math.random() * 9000);
+    let newId;
+    do {
+      newId = 1000 + Math.floor(Math.random() * 1000000);
+    } while (this.customRestaurants?.some(r => r.id === newId));
+
     const newRest = {
       id: newId,
+      ownerId: data.ownerId,
       name: data.name || 'My New Restaurant',
       cuisines: Array.isArray(data.cuisines) ? data.cuisines : (data.cuisines || 'Multi-Cuisine').split(',').map(s => s.trim()),
       rating: 4.8,
@@ -1107,8 +1123,13 @@ class Database {
     return newRest;
   }
 
+  // Public view: leaves out who owns each restaurant
   getCustomRestaurants() {
-    return this.customRestaurants || [];
+    return (this.customRestaurants || []).map(({ ownerId, ...rest }) => rest);
+  }
+
+  getRestaurantOwnerId(restaurantId) {
+    return (this.customRestaurants || []).find(r => r.id === parseInt(restaurantId))?.ownerId || null;
   }
 
   addMenuItem(restaurantId, categoryName, itemData) {

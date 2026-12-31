@@ -6,55 +6,58 @@ import { mountActiveGoogleMap } from '../utils/googleMaps.js';
 import {
   fetchRegisteredDrivers,
   updateDriverDutyStatus,
-  recordDriverPayout,
+  fetchDeliveryFeed,
   sendDriverDeliveryAction
 } from '../api/client.js';
 import { openRiderRegisterModal } from '../components/RiderRegisterModal.js';
 import { flyCoinsToDriver } from '../utils/flyingCartAnimation.js';
+import { esc } from '../utils/escapeHtml.js';
+
 export async function renderDriverPage(container, onNavigate) {
   let activeTab = 'tasks';
   let activeOrder = null;
   let driversList = [];
   let currentDriver = null;
 
-  // Load registered drivers from backend
+  // Load registered drivers from backend. A rider can only act as their own profiles (isMine).
   async function loadFleetDrivers() {
-    try {
-      const res = await fetchRegisteredDrivers();
-      if (res && res.success && res.drivers?.length > 0) {
-        driversList = res.drivers;
-        if (!currentDriver) {
-          currentDriver = driversList[0];
-        } else {
-          // Re-sync current driver stats
-          currentDriver = driversList.find(d => d.id === currentDriver.id) || driversList[0];
-        }
-      }
-    } catch (e) {
-      console.warn('Could not load fleet drivers, using default:', e);
-      if (!currentDriver) {
-        currentDriver = {
-          id: 'dr_101',
-          name: 'Ramesh Kumar',
-          phone: '+91 98765 43210',
-          vehicleType: 'Electric Scooter',
-          vehicleNumber: 'KA-01-FD-2026',
-          city: 'Bangalore',
-          zone: 'Central Metro Hub',
-          rating: 4.98,
-          totalTrips: 142,
-          totalEarnings: 8420,
-          status: 'online',
-          avatar: '🛵'
-        };
-        driversList = [currentDriver];
-      }
-    }
+    const res = await fetchRegisteredDrivers();
+    driversList = res.drivers || [];
+    const mine = driversList.filter(d => d.isMine);
+    currentDriver = mine.find(d => d.id === currentDriver?.id) || mine[0] || null;
+  }
+
+  function onRiderRegistered(newRider) {
+    driversList.unshift(newRider);
+    switchDriver(newRider);
+  }
+
+  function switchDriver(driver) {
+    currentDriver = driver;
+    activeOrder = null;
+    renderPageShell();
+  }
+
+  function renderRegisterPrompt() {
+    container.innerHTML = `
+      <div class="container" style="padding-top: calc(var(--nav-h) + 80px); text-align: center;">
+        <div style="font-size: 54px;">🛵</div>
+        <h2 style="font-size: 22px; font-weight: 800; margin: 12px 0 6px;">Become a FoodDash rider</h2>
+        <p style="color: var(--clr-text-muted); margin: 0 0 20px;">Register your rider profile to see delivery orders.</p>
+        <button class="btn btn-primary" id="btn-open-rider-register">➕ Register as Rider</button>
+        <button class="btn btn-ghost" id="driver-switch-customer">🛍️ Customer App</button>
+      </div>
+    `;
+    bindHeaderEvents();
   }
 
   await loadFleetDrivers();
 
   function renderPageShell() {
+    if (!currentDriver) {
+      renderRegisterPrompt();
+      return;
+    }
     const isOnline = currentDriver?.status === 'online';
 
     container.innerHTML = `
@@ -92,27 +95,27 @@ export async function renderDriverPage(container, onNavigate) {
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
               <div style="display: flex; align-items: center; gap: 16px;">
                 <div style="width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, #10b981, #059669); display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);">
-                  ${currentDriver?.avatar || '🛵'}
+                  ${esc(currentDriver?.avatar || '🛵')}
                 </div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <!-- Driver Selector Dropdown -->
                     <div style="position: relative; display: inline-block;">
                       <select id="rider-profile-select" style="background: rgba(15, 23, 42, 0.85); color: white; border: 1.5px solid #22c55e; border-radius: 8px; padding: 4px 10px; font-weight: 800; font-size: 16px; cursor: pointer; outline: none;">
-                        ${driversList.map(d => `
-                          <option value="${d.id}" ${d.id === currentDriver?.id ? 'selected' : ''}>
-                            ${d.name} (${d.vehicleType || 'EV Scooter'} • ${d.city || 'City'})
+                        ${driversList.filter(d => d.isMine).map(d => `
+                          <option value="${esc(d.id)}" ${d.id === currentDriver?.id ? 'selected' : ''}>
+                            ${esc(d.name)} (${esc(d.vehicleType || 'EV Scooter')} • ${esc(d.city || 'City')})
                           </option>
                         `).join('')}
                       </select>
                     </div>
 
                     <span style="background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: bold;">
-                      ⭐ ${currentDriver?.rating || 4.9} Rating
+                      ⭐ ${esc(currentDriver?.rating || 4.9)} Rating
                     </span>
                   </div>
                   <div style="font-size: 13px; color: var(--clr-text-muted); margin-top: 4px;">
-                    ${currentDriver?.vehicleNumber || 'KA-01-FD-2026'} • Zone: ${currentDriver?.zone || 'Metro Hub'} • ${currentDriver?.phone || ''}
+                    ${esc(currentDriver?.vehicleNumber || 'KA-01-FD-2026')} • Zone: ${esc(currentDriver?.zone || 'Metro Hub')} • ${esc(currentDriver?.phone || '')}
                   </div>
                 </div>
               </div>
@@ -121,11 +124,11 @@ export async function renderDriverPage(container, onNavigate) {
               <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 10px 16px; border-radius: var(--radius-lg); text-align: center; min-width: 100px;">
                   <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Completed Trips</div>
-                  <div style="font-size: 18px; font-weight: 800; color: white;" id="rider-trips-count">${currentDriver?.totalTrips || 0}</div>
+                  <div style="font-size: 18px; font-weight: 800; color: white;" id="rider-trips-count">${esc(currentDriver?.totalTrips || 0)}</div>
                 </div>
                 <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); padding: 10px 16px; border-radius: var(--radius-lg); text-align: center; min-width: 110px;">
                   <div style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700;">Total Payout</div>
-                  <div style="font-size: 18px; font-weight: 800; color: #4ade80;" id="rider-earnings-val">₹${currentDriver?.totalEarnings || 0}</div>
+                  <div style="font-size: 18px; font-weight: 800; color: #4ade80;" id="rider-earnings-val">₹${esc(currentDriver?.totalEarnings || 0)}</div>
                 </div>
                 <button class="btn btn-sm" id="btn-toggle-duty" style="background: ${isOnline ? '#10b981' : '#64748b'}; color: white; border: none; padding: 10px 18px; border-radius: var(--radius-full); font-weight: 800; display: flex; align-items: center; gap: 6px; cursor: pointer;">
                   <span>${isOnline ? '🟢' : '⚪'}</span> <span id="duty-text">${isOnline ? 'ONLINE & READY' : 'OFFLINE'}</span>
@@ -178,20 +181,15 @@ export async function renderDriverPage(container, onNavigate) {
 
     // Register New Rider Modal
     container.querySelector('#btn-open-rider-register')?.addEventListener('click', () => {
-      openRiderRegisterModal((newRider) => {
-        driversList.unshift(newRider);
-        currentDriver = newRider;
-        renderPageShell();
-      });
+      openRiderRegisterModal(onRiderRegistered);
     });
 
     // Switch Active Rider Dropdown
     container.querySelector('#rider-profile-select')?.addEventListener('change', (e) => {
       const selected = driversList.find(d => d.id === e.target.value);
       if (selected) {
-        currentDriver = selected;
+        switchDriver(selected);
         showToast(`Switched active profile to ${currentDriver.name} 🛵`, '✅');
-        renderPageShell();
       }
     });
 
@@ -224,7 +222,7 @@ export async function renderDriverPage(container, onNavigate) {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
           <div>
             <h2 style="font-size: 18px; font-weight: 800; margin: 0 0 4px;">Available Delivery Orders Radar</h2>
-            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 0;">Orders ready for pickup in ${currentDriver?.city || 'your area'}</p>
+            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 0;">Orders ready for pickup in ${esc(currentDriver?.city || 'your area')}</p>
           </div>
           <button class="btn btn-secondary btn-sm" id="btn-driver-refresh" style="border-radius: var(--radius-full); font-size: 12px;">
             🔄 Refresh Feed
@@ -239,10 +237,11 @@ export async function renderDriverPage(container, onNavigate) {
 
       // Fetch live orders
       try {
-        const res = await fetch('/api/orders/delivery/feed');
-        const data = await res.json();
-        const orders = data.orders || [];
-        const availableOrders = orders.filter(o => o.status === 'confirmed' || o.status === 'preparing' || o.status === 'rider_assigned');
+        const { orders = [] } = await fetchDeliveryFeed();
+        const availableOrders = orders.filter(o => !o.driverId && ['confirmed', 'preparing', 'ready', 'rider_assigned'].includes(o.status));
+
+        // Pick the current trip up again after a page reload
+        activeOrder ||= orders.find(o => o.driverId === currentDriver.id && !['delivered', 'cancelled'].includes(o.status)) || null;
 
         const radarBadge = container.querySelector('#driver-radar-badge');
         if (radarBadge) radarBadge.textContent = availableOrders.length;
@@ -254,7 +253,7 @@ export async function renderDriverPage(container, onNavigate) {
               <div style="font-size: 48px; margin-bottom: 12px;">🎯</div>
               <h3 style="font-size: 16px; font-weight: 700; margin: 0 0 6px;">Pickup Radar is Active</h3>
               <p style="font-size: 13px; color: var(--clr-text-muted); max-width: 420px; margin: 0 auto 16px;">
-                Searching for orders near ${currentDriver?.zone || 'your zone'}. Place a test order in the Customer App to see it appear here instantly!
+                Searching for orders near ${esc(currentDriver?.zone || 'your zone')}. Place a test order in the Customer App to see it appear here instantly!
               </p>
               <button class="btn btn-secondary btn-sm" id="btn-driver-place-demo" style="border-radius: var(--radius-full);">
                 🛍️ Open Customer App to Order
@@ -271,17 +270,17 @@ export async function renderDriverPage(container, onNavigate) {
               <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-family: monospace; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px;">#${(order.id || '').toString().slice(-6)}</span>
+                    <span style="font-family: monospace; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 4px;">#${esc((order.id || '').toString().slice(-6))}</span>
                     <span style="background: rgba(34, 197, 94, 0.2); color: #4ade80; font-weight: bold; font-size: 11px; padding: 3px 8px; border-radius: 4px;">
                       ${order.status === 'rider_assigned' ? '🛵 ASSIGNED' : '🍳 IN KITCHEN'}
                     </span>
                   </div>
                   <h3 style="font-size: 16px; font-weight: 800; color: white; margin: 8px 0 0;">
-                    🏪 ${order.restaurantName || 'Restaurant Outlet'}
+                    🏪 ${esc(order.restaurantName || 'Restaurant Outlet')}
                   </h3>
                 </div>
                 <div style="text-align: right;">
-                  <div style="font-size: 16px; font-weight: 900; color: #4ade80;">₹${(order.bill?.grandTotal || 0)}</div>
+                  <div style="font-size: 16px; font-weight: 900; color: #4ade80;">₹${esc((order.bill?.grandTotal || 0))}</div>
                   <div style="font-size: 11px; color: #38bdf8; font-weight: bold;">+ ₹60 Payout</div>
                 </div>
               </div>
@@ -292,28 +291,28 @@ export async function renderDriverPage(container, onNavigate) {
                   <span style="color: #f87171;">🟢</span>
                   <div>
                     <div style="font-size: 10px; text-transform: uppercase; color: var(--clr-text-muted); font-weight: 700;">PICKUP RESTAURANT</div>
-                    <div style="font-weight: 600;">${order.restaurantName || 'Restaurant'} • 1.1 km away</div>
+                    <div style="font-weight: 600;">${esc(order.restaurantName || 'Restaurant')} • 1.1 km away</div>
                   </div>
                 </div>
                 <div style="display: flex; align-items: flex-start; gap: 8px;">
                   <span style="color: #38bdf8;">📍</span>
                   <div>
                     <div style="font-size: 10px; text-transform: uppercase; color: var(--clr-text-muted); font-weight: 700;">CUSTOMER DROP LOCATION</div>
-                    <div style="font-weight: 600;">${order.deliveryAddress || 'Customer Doorstep'}</div>
-                    <div style="font-size: 11px; color: var(--clr-text-muted);">Customer: <b>${order.userName || 'Foodie'}</b></div>
+                    <div style="font-weight: 600;">${esc(order.deliveryAddress || 'Customer Doorstep')}</div>
+                    <div style="font-size: 11px; color: var(--clr-text-muted);">Customer: <b>${esc(order.userName || 'Foodie')}</b></div>
                   </div>
                 </div>
               </div>
 
               <!-- Item Summary -->
               <div style="font-size: 12px; color: var(--clr-text-muted); margin-bottom: 14px;">
-                🛍️ ${(order.items || []).length} items: ${(order.items || []).map(i => `${i.qty || 1}x ${i.name}`).join(', ')}
+                🛍️ ${esc((order.items || []).length)} items: ${(order.items || []).map(i => `${esc(i.qty || 1)}x ${esc(i.name)}`).join(', ')}
               </div>
             </div>
 
             <!-- Accept Delivery Task Button -->
-            <button class="btn btn-primary btn-accept-task" data-id="${order.id}" style="width: 100%; border-radius: var(--radius-md); font-weight: 800; padding: 12px; background: #10b981; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-              <span>🛵</span> Accept Delivery as ${currentDriver?.name || 'Rider'} (₹60)
+            <button class="btn btn-primary btn-accept-task" data-id="${esc(order.id)}" style="width: 100%; border-radius: var(--radius-md); font-weight: 800; padding: 12px; background: #10b981; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <span>🛵</span> Accept Delivery as ${esc(currentDriver?.name || 'Rider')} (₹60)
             </button>
           </div>
         `).join('');
@@ -321,18 +320,17 @@ export async function renderDriverPage(container, onNavigate) {
         grid.querySelectorAll('.btn-accept-task').forEach(btn => {
           btn.addEventListener('click', async () => {
             const orderId = btn.dataset.id;
-            const found = orders.find(o => o.id === orderId);
-            if (found) {
-              activeOrder = found;
-              await sendDriverDeliveryAction(orderId, 'accept', {
-                driverName: currentDriver.name,
-                driverPhone: currentDriver.phone,
-                vehicle: `${currentDriver.vehicleType} (${currentDriver.vehicleNumber})`
-              });
-              showToast(`Accepted Order #${orderId.slice(-6)} as ${currentDriver.name}! 🗺️`, '🛵');
-              activeTab = 'active';
-              renderPageShell();
+            btn.disabled = true;
+            const res = await sendDriverDeliveryAction(orderId, 'accept', { driverId: currentDriver.id });
+            if (!res.success) {
+              showToast(res.message || 'Could not accept this order', '❌');
+              renderTabPane();
+              return;
             }
+            activeOrder = res.order;
+            showToast(`Accepted Order #${orderId.slice(-6)} as ${currentDriver.name}! 🗺️`, '🛵');
+            activeTab = 'active';
+            renderPageShell();
           });
         });
 
@@ -347,7 +345,7 @@ export async function renderDriverPage(container, onNavigate) {
             <div style="font-size: 54px; margin-bottom: 12px;">🗺️</div>
             <h3 style="font-size: 18px; font-weight: 700; margin: 0 0 6px;">No Active Trip</h3>
             <p style="font-size: 13px; color: var(--clr-text-muted); max-width: 400px; margin: 0 auto 18px;">
-              Select an available order from the Pickup Radar to start active GPS navigation as <b>${currentDriver?.name}</b>.
+              Select an available order from the Pickup Radar to start active GPS navigation as <b>${esc(currentDriver?.name)}</b>.
             </p>
             <button class="btn btn-primary btn-sm" id="btn-to-radar" style="border-radius: var(--radius-full); background: #10b981; border: none; padding: 8px 18px;">
               📍 Open Pickup Radar
@@ -367,8 +365,8 @@ export async function renderDriverPage(container, onNavigate) {
           <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-xl); overflow: hidden;">
             <div style="background: #0f172a; padding: 18px 22px; border-bottom: 1px solid var(--clr-border); display: flex; justify-content: space-between; align-items: center;">
               <div>
-                <div style="font-size: 11px; color: #4ade80; font-weight: 800; text-transform: uppercase;">ACTIVE TRIP NAVIGATOR • ASSIGNED TO ${currentDriver?.name?.toUpperCase()}</div>
-                <h2 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">Navigating to ${activeOrder.deliveryAddress || 'Customer Doorstep'}</h2>
+                <div style="font-size: 11px; color: #4ade80; font-weight: 800; text-transform: uppercase;">ACTIVE TRIP NAVIGATOR • ASSIGNED TO ${esc(currentDriver?.name?.toUpperCase())}</div>
+                <h2 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">Navigating to ${esc(activeOrder.deliveryAddress || 'Customer Doorstep')}</h2>
               </div>
               <div style="background: rgba(34, 197, 94, 0.2); border: 1px solid #22c55e; padding: 6px 14px; border-radius: var(--radius-full); font-weight: 800; color: #4ade80; font-size: 13px;">
                 ⏱️ 8 Mins ETA
@@ -386,15 +384,15 @@ export async function renderDriverPage(container, onNavigate) {
               <div style="display: flex; flex-direction: column; gap: 10px;">
                 <div style="display: flex; align-items: center; gap: 12px; font-size: 13px;">
                   <span style="color: #4ade80;">✅</span>
-                  <span>Picked up from <b>${activeOrder.restaurantName || 'Restaurant'}</b></span>
+                  <span>Picked up from <b>${esc(activeOrder.restaurantName || 'Restaurant')}</b></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 12px; font-size: 13px;">
                   <span style="color: #38bdf8;">🛵</span>
-                  <span>Rider <b>${currentDriver?.name}</b> in transit with GPS Stream</span>
+                  <span>Rider <b>${esc(currentDriver?.name)}</b> in transit with GPS Stream</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 12px; font-size: 13px;">
                   <span style="color: var(--clr-text-muted);">⏳</span>
-                  <span style="color: var(--clr-text-muted);">Arriving at ${activeOrder.deliveryAddress || 'Doorstep'}</span>
+                  <span style="color: var(--clr-text-muted);">Arriving at ${esc(activeOrder.deliveryAddress || 'Doorstep')}</span>
                 </div>
               </div>
             </div>
@@ -404,13 +402,13 @@ export async function renderDriverPage(container, onNavigate) {
           <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-xl); padding: 22px; display: flex; flex-direction: column; justify-content: space-between;">
             <div>
               <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 6px;">Customer Details</div>
-              <h3 style="font-size: 18px; font-weight: 800; margin: 0 0 4px;">${activeOrder.userName || 'Customer'}</h3>
-              <div style="font-size: 13px; color: var(--clr-text-muted); margin-bottom: 14px;">📍 ${activeOrder.deliveryAddress || 'Doorstep'}</div>
+              <h3 style="font-size: 18px; font-weight: 800; margin: 0 0 4px;">${esc(activeOrder.userName || 'Customer')}</h3>
+              <div style="font-size: 13px; color: var(--clr-text-muted); margin-bottom: 14px;">📍 ${esc(activeOrder.deliveryAddress || 'Doorstep')}</div>
 
               <div style="background: rgba(255,255,255,0.03); border-radius: var(--radius-md); padding: 12px; margin-bottom: 16px;">
                 <div style="font-size: 11px; font-weight: 700; color: var(--clr-text-muted); text-transform: uppercase; margin-bottom: 6px;">ITEMS IN BAG</div>
                 ${(activeOrder.items || []).map(i => `
-                  <div style="font-size: 13px; padding: 2px 0;"><b>${i.qty || 1}x</b> ${i.name}</div>
+                  <div style="font-size: 13px; padding: 2px 0;"><b>${esc(i.qty || 1)}x</b> ${esc(i.name)}</div>
                 `).join('')}
               </div>
 
@@ -466,9 +464,12 @@ export async function renderDriverPage(container, onNavigate) {
       });
 
       pane.querySelector('#btn-complete-delivery')?.addEventListener('click', async (e) => {
+        const res = await sendDriverDeliveryAction(activeOrder.id, 'deliver');
+        if (!res.success) {
+          showToast(res.message || 'Could not complete this delivery', '❌');
+          return;
+        }
         flyCoinsToDriver(e);
-        await sendDriverDeliveryAction(activeOrder.id, 'deliver');
-        await recordDriverPayout(currentDriver.id, 60);
         showToast(`Order #${activeOrder.id.slice(-6)} Delivered! ₹60 credited to ${currentDriver.name} 🎉`, '💰', 4000);
         activeOrder = null;
         await loadFleetDrivers();
@@ -500,34 +501,34 @@ export async function renderDriverPage(container, onNavigate) {
               <div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
                   <div style="width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #1e293b, #0f172a); display: flex; align-items: center; justify-content: center; font-size: 22px; border: 1px solid var(--clr-border);">
-                    ${d.avatar || '🛵'}
+                    ${esc(d.avatar || '🛵')}
                   </div>
                   <div>
-                    <h3 style="font-size: 15px; font-weight: 800; margin: 0; color: white;">${d.name}</h3>
-                    <div style="font-size: 12px; color: var(--clr-text-muted);">${d.city} • ${d.vehicleType}</div>
+                    <h3 style="font-size: 15px; font-weight: 800; margin: 0; color: white;">${esc(d.name)}</h3>
+                    <div style="font-size: 12px; color: var(--clr-text-muted);">${esc(d.city)} • ${esc(d.vehicleType)}</div>
                   </div>
                 </div>
 
                 <div style="background: rgba(255,255,255,0.03); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  ${d.isMine ? `<div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                     <span style="color: var(--clr-text-muted);">Plate:</span>
-                    <b style="font-family: monospace;">${d.vehicleNumber}</b>
-                  </div>
+                    <b style="font-family: monospace;">${esc(d.vehicleNumber)}</b>
+                  </div>` : ''}
                   <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                     <span style="color: var(--clr-text-muted);">Completed Trips:</span>
-                    <b>${d.totalTrips || 0} trips</b>
+                    <b>${esc(d.totalTrips || 0)} trips</b>
                   </div>
-                  <div style="display: flex; justify-content: space-between;">
+                  ${d.isMine ? `<div style="display: flex; justify-content: space-between;">
                     <span style="color: var(--clr-text-muted);">Total Earnings:</span>
-                    <b style="color: #4ade80;">₹${d.totalEarnings || 0}</b>
-                  </div>
+                    <b style="color: #4ade80;">₹${esc(d.totalEarnings || 0)}</b>
+                  </div>` : ''}
                 </div>
               </div>
 
               <div style="display: flex; gap: 8px;">
-                ${d.id !== currentDriver?.id ? `
-                  <button class="btn btn-secondary btn-sm btn-switch-rider" data-id="${d.id}" style="flex: 1; border-radius: var(--radius-md); font-size: 12px; font-weight: bold;">
-                    ⚡ Switch to ${d.name.split(' ')[0]}
+                ${!d.isMine ? '' : d.id !== currentDriver?.id ? `
+                  <button class="btn btn-secondary btn-sm btn-switch-rider" data-id="${esc(d.id)}" style="flex: 1; border-radius: var(--radius-md); font-size: 12px; font-weight: bold;">
+                    ⚡ Switch to ${esc(d.name.split(' ')[0])}
                   </button>
                 ` : `
                   <div style="flex: 1; text-align: center; font-size: 12px; font-weight: bold; color: #4ade80; padding: 6px;">
@@ -541,20 +542,15 @@ export async function renderDriverPage(container, onNavigate) {
       `;
 
       pane.querySelector('#btn-fleet-add-rider')?.addEventListener('click', () => {
-        openRiderRegisterModal((newRider) => {
-          driversList.unshift(newRider);
-          currentDriver = newRider;
-          renderPageShell();
-        });
+        openRiderRegisterModal(onRiderRegistered);
       });
 
       pane.querySelectorAll('.btn-switch-rider').forEach(btn => {
         btn.addEventListener('click', () => {
           const selected = driversList.find(d => d.id === btn.dataset.id);
           if (selected) {
-            currentDriver = selected;
+            switchDriver(selected);
             showToast(`Switched active profile to ${currentDriver.name} 🛵`, '✅');
-            renderPageShell();
           }
         });
       });
@@ -564,7 +560,7 @@ export async function renderDriverPage(container, onNavigate) {
         <div style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-xl); padding: 28px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <div>
-              <h2 style="font-size: 18px; font-weight: 800; margin: 0 0 4px;">Rider Payouts & Tip Ledger: ${currentDriver?.name}</h2>
+              <h2 style="font-size: 18px; font-weight: 800; margin: 0 0 4px;">Rider Payouts & Tip Ledger: ${esc(currentDriver?.name)}</h2>
               <p style="font-size: 13px; color: var(--clr-text-muted); margin: 0;">Instant daily and weekly payout statements</p>
             </div>
             <button class="btn btn-primary btn-sm" id="btn-request-payout" style="background: #10b981; border: none; font-weight: 800; border-radius: var(--radius-full);">
@@ -575,7 +571,7 @@ export async function renderDriverPage(container, onNavigate) {
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
             <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); padding: 16px; border-radius: var(--radius-lg);">
               <div style="font-size: 12px; color: var(--clr-text-muted);">Trip Delivery Earnings</div>
-              <div style="font-size: 22px; font-weight: 800; color: white; margin-top: 4px;">₹${currentDriver?.totalEarnings || 0}</div>
+              <div style="font-size: 22px; font-weight: 800; color: white; margin-top: 4px;">₹${esc(currentDriver?.totalEarnings || 0)}</div>
             </div>
             <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); padding: 16px; border-radius: var(--radius-lg);">
               <div style="font-size: 12px; color: var(--clr-text-muted);">100% Customer Tips</div>

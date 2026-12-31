@@ -3,6 +3,9 @@
 // ============================================================
 import express from 'express';
 import { generateRestaurantsForCity, categories, offers, db } from '../db.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRestaurantAccess } from '../access.js';
+import { config } from '../config.js';
 
 const router = express.Router();
 
@@ -134,14 +137,20 @@ router.get('/meta/categories', (req, res) => {
 });
 
 // 5. Merchant: Register New Restaurant
-router.post('/', (req, res) => {
+router.post('/', requireAuth, (req, res) => {
   const { name, cuisines, cityName, cityId, area, priceForTwo, deliveryTime, deliveryFee, offer, image, isVeg } = req.body;
   
   if (!name) {
     return res.status(400).json({ success: false, message: 'Restaurant name is required' });
   }
+  // These are saved and then used as text in every listing, so one bad value would break it for everyone
+  const textFields = [name, cityName, cityId, area, deliveryTime, offer, image, ...[cuisines].flat()];
+  if (textFields.some(value => value && typeof value !== 'string')) {
+    return res.status(400).json({ success: false, message: 'Restaurant details must be text' });
+  }
 
   const restaurant = db.addRestaurant({
+    ownerId: req.user.id,
     name,
     cuisines,
     cityName: cityName || 'Bangalore',
@@ -163,11 +172,11 @@ router.post('/', (req, res) => {
 });
 
 // 6. Merchant: Add Dish / Menu Item to Restaurant
-router.post('/:id/menu', (req, res) => {
+router.post('/:id/menu', requireAuth, requireRestaurantAccess, (req, res) => {
   const { id } = req.params;
   const { category = 'Recommended', name, price, desc, isVeg, isBestseller, image } = req.body;
 
-  if (!name || !price) {
+  if (!name || !price || [category, name, desc, image].some(value => value && typeof value !== 'string')) {
     return res.status(400).json({ success: false, message: 'Dish name and price are required' });
   }
 
@@ -188,7 +197,7 @@ router.post('/:id/menu', (req, res) => {
 });
 
 // 7. Merchant: Delete Dish
-router.delete('/:id/menu/:itemId', (req, res) => {
+router.delete('/:id/menu/:itemId', requireAuth, requireRestaurantAccess, (req, res) => {
   const { id, itemId } = req.params;
   const success = db.deleteMenuItem(id, itemId);
   res.json({ success, message: success ? 'Dish deleted' : 'Could not delete dish' });
@@ -241,11 +250,12 @@ router.post('/user/favorites/:id', (req, res) => {
   res.json({ success: true, ...result });
 });
 
-// 12. Merchant: Get all merchant restaurants
-router.get('/merchant/all', (req, res) => {
+// 12. Merchant: Get the user's own restaurants
+router.get('/merchant/all', requireAuth, (req, res) => {
   res.json({
     success: true,
-    restaurants: db.getCustomRestaurants()
+    demoMode: config.demoMode,
+    restaurants: db.getCustomRestaurants().filter(r => db.getRestaurantOwnerId(r.id) === req.user.id)
   });
 });
 
@@ -264,7 +274,7 @@ router.get('/:id/settings', (req, res) => {
 });
 
 // 14. Merchant: Update Outlet Operational Settings
-router.put('/:id/settings', (req, res) => {
+router.put('/:id/settings', requireAuth, requireRestaurantAccess, (req, res) => {
   try {
     const updated = db.updateOutletSettings(req.params.id, req.body);
     res.json({
@@ -278,7 +288,7 @@ router.put('/:id/settings', (req, res) => {
 });
 
 // 15. Merchant: Toggle Menu Item In-Stock / Sold-Out Live Status
-router.put('/:id/stock', (req, res) => {
+router.put('/:id/stock', requireAuth, requireRestaurantAccess, (req, res) => {
   try {
     const { itemId, isOutOfStock } = req.body;
     if (itemId === undefined) {
@@ -296,7 +306,7 @@ router.put('/:id/stock', (req, res) => {
 });
 
 // 16. Merchant: Kitchen Revenue, Order Volume & Performance Analytics
-router.get('/:id/analytics', (req, res) => {
+router.get('/:id/analytics', requireAuth, requireRestaurantAccess, (req, res) => {
   try {
     const analytics = db.getRestaurantAnalytics(req.params.id);
     res.json(analytics);

@@ -4,6 +4,7 @@
 import { showToast } from './Toast.js';
 import { getPopularCities, searchLocations } from '../api/client.js';
 import { mountInteractivePinDropper } from '../utils/googleMaps.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let activeLocation = {
   cityId: 'bangalore',
@@ -251,14 +252,14 @@ export function createLocationModal(onChange) {
 
     resultsList.innerHTML = items.map(item => `
       <div class="location-item ${item.title === activeLocation.fullTitle ? 'active' : ''}" 
-           data-cityid="${item.cityId || 'custom'}"
-           data-cityname="${item.cityName || item.title}"
-           data-area="${item.area || ''}"
-           data-title="${item.title}">
+           data-cityid="${esc(item.cityId || 'custom')}"
+           data-cityname="${esc(item.cityName || item.title)}"
+           data-area="${esc(item.area || '')}"
+           data-title="${esc(item.title)}">
         <span class="location-item__icon">📍</span>
         <div>
-          <div class="location-item__title">${item.title}</div>
-          <div class="location-item__desc">${item.subtitle || 'Delivery Available'}</div>
+          <div class="location-item__title">${esc(item.title)}</div>
+          <div class="location-item__desc">${esc(item.subtitle || 'Delivery Available')}</div>
         </div>
       </div>
     `).join('');

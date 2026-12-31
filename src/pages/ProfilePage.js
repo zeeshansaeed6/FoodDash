@@ -1,10 +1,11 @@
 // ============================================================
 // FoodDash — Dedicated User Account, Address Book & Profile Page
 // ============================================================
-import { getCurrentUser, updateUserProfile, saveUserAddress, deleteUserAddress, saveUserSettings, onAuthChange } from '../api/client.js';
+import { getCurrentUser, updateUserProfile, saveUserAddress, deleteUserAddress, saveUserSettings, fetchUserReservations, cancelTableReservation, onAuthChange } from '../api/client.js';
 import { openLoginModal } from '../components/LoginModal.js';
 import { showToast } from '../components/Toast.js';
 import { getDashCoins } from '../components/CartState.js';
+import { esc } from '../utils/escapeHtml.js';
 
 const AVATARS = ['👤', '🥑', '🍔', '🍕', '🧑‍🍳', '👑', '🚀', '🍣', '🌮', '🍩', '🦸', '🌟', '🦊', '☕'];
 
@@ -49,12 +50,12 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
             
             <div style="display: flex; align-items: center; gap: 20px;">
               <div style="width: 72px; height: 72px; border-radius: 50%; background: var(--clr-surface); border: 2px solid var(--clr-primary); display: flex; align-items: center; justify-content: center; font-size: 38px; box-shadow: 0 10px 25px rgba(255, 71, 87, 0.2);">
-                ${user.avatar || '👤'}
+                ${esc(user.avatar || '👤')}
               </div>
               <div>
-                <h1 style="font-size: 26px; font-weight: 800; margin: 0; color: white;">${user.name}</h1>
+                <h1 style="font-size: 26px; font-weight: 800; margin: 0; color: white;">${esc(user.name)}</h1>
                 <div style="font-size: 13px; color: var(--clr-text-muted); margin-top: 4px;">
-                  📱 ${user.phone ? '+91 ' + user.phone : user.email || 'Verified Member'} • 🪙 <b>${getDashCoins()} DashCoins</b>
+                  📱 ${esc(user.phone ? '+91 ' + user.phone : user.email || 'Verified Member')} • 🪙 <b>${getDashCoins()} DashCoins</b>
                 </div>
               </div>
             </div>
@@ -134,17 +135,17 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
 
             <div>
               <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 8px;">Full Name</label>
-              <input type="text" id="prof-name" value="${user.name || ''}" required class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
+              <input type="text" id="prof-name" value="${esc(user.name || '')}" required class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
               <div>
                 <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 8px;">Mobile Number</label>
-                <input type="tel" id="prof-phone" value="${user.phone || ''}" placeholder="10-digit number" class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
+                <input type="tel" id="prof-phone" value="${esc(user.phone || '')}" placeholder="10-digit number" class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
               </div>
               <div>
                 <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 8px;">Email Address</label>
-                <input type="email" id="prof-email" value="${user.email || ''}" placeholder="name@domain.com" class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
+                <input type="email" id="prof-email" value="${esc(user.email || '')}" placeholder="name@domain.com" class="form-input" style="width: 100%; padding: 12px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); color: white; font-size: 14px;" />
               </div>
             </div>
 
@@ -220,10 +221,10 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
                   <div style="font-size: 24px;">${addr.type === 'work' ? '🏢' : '🏠'}</div>
                   <div>
                     <div style="display: flex; align-items: center; gap: 8px;">
-                      <span style="font-weight: 800; font-size: 15px;">${addr.tag || 'Address'}</span>
+                      <span style="font-weight: 800; font-size: 15px;">${esc(addr.tag || 'Address')}</span>
                       ${addr.isDefault ? `<span style="background: rgba(34, 197, 94, 0.2); color: #4ade80; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px;">DEFAULT</span>` : ''}
                     </div>
-                    <div style="font-size: 13px; color: var(--clr-text-muted); margin-top: 4px;">${addr.address}</div>
+                    <div style="font-size: 13px; color: var(--clr-text-muted); margin-top: 4px;">${esc(addr.address)}</div>
                   </div>
                 </div>
               </div>
@@ -249,14 +250,7 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
       });
 
     } else if (activeTab === 'reservations') {
-      let reservations = [];
-      try {
-        const res = await fetch(`/api/reservations/user?userId=${user.id}&phone=${user.phone || ''}`);
-        const data = await res.json();
-        reservations = data.reservations || [];
-      } catch (e) {
-        reservations = [];
-      }
+      const { reservations = [] } = await fetchUserReservations();
 
       if (reservations.length === 0) {
         content.innerHTML = `
@@ -292,13 +286,13 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
               <div style="background: var(--clr-surface); border: 1px solid ${res.status === 'confirmed' ? 'rgba(59,130,246,0.5)' : res.status === 'seated' ? '#10b981' : 'var(--clr-border)'}; border-radius: var(--radius-xl); padding: 22px; box-shadow: var(--shadow-md);">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
                   <div>
-                    <div style="font-size: 18px; font-weight: 800; color: white;">${res.restaurantName}</div>
-                    <div style="font-size: 12px; color: var(--clr-text-muted);">📍 ${res.restaurantAddress}</div>
+                    <div style="font-size: 18px; font-weight: 800; color: white;">${esc(res.restaurantName)}</div>
+                    <div style="font-size: 12px; color: var(--clr-text-muted);">📍 ${esc(res.restaurantAddress)}</div>
                   </div>
                   <div style="text-align: right;">
-                    <span style="font-family: monospace; font-size: 13px; font-weight: 800; color: var(--clr-primary);">${res.id}</span>
+                    <span style="font-family: monospace; font-size: 13px; font-weight: 800; color: var(--clr-primary);">${esc(res.id)}</span>
                     <span style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: ${res.status === 'confirmed' ? '#60a5fa' : res.status === 'seated' ? '#4ade80' : '#ef4444'};">
-                      ● ${res.status}
+                      ● ${esc(res.status)}
                     </span>
                   </div>
                 </div>
@@ -306,19 +300,19 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; background: rgba(255,255,255,0.03); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); margin-bottom: 14px;">
                   <div>
                     <span style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Date</span>
-                    <div style="font-size: 13px; font-weight: 700; color: white;">📅 ${res.date}</div>
+                    <div style="font-size: 13px; font-weight: 700; color: white;">📅 ${esc(res.date)}</div>
                   </div>
                   <div>
                     <span style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Time Slot</span>
-                    <div style="font-size: 13px; font-weight: 700; color: white;">⏰ ${res.timeSlot}</div>
+                    <div style="font-size: 13px; font-weight: 700; color: white;">⏰ ${esc(res.timeSlot)}</div>
                   </div>
                   <div>
                     <span style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Party Size</span>
-                    <div style="font-size: 13px; font-weight: 700; color: white;">👥 ${res.guests} Persons</div>
+                    <div style="font-size: 13px; font-weight: 700; color: white;">👥 ${esc(res.guests)} Persons</div>
                   </div>
                   <div>
                     <span style="font-size: 10px; color: var(--clr-text-muted); text-transform: uppercase;">Reserved Spot</span>
-                    <div style="font-size: 13px; font-weight: 700; color: var(--clr-primary);">🪑 ${res.tableNames}</div>
+                    <div style="font-size: 13px; font-weight: 700; color: var(--clr-primary);">🪑 ${esc(res.tableNames)}</div>
                   </div>
                 </div>
 
@@ -326,7 +320,7 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
                   <div style="background: rgba(255,107,0,0.05); border: 1px dashed rgba(255,107,0,0.2); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 14px;">
                     <span style="font-size: 11px; font-weight: 700; color: var(--clr-primary); text-transform: uppercase;">Pre-Ordered Chef Express Dishes:</span>
                     <div style="font-size: 12px; color: #cbd5e1; margin-top: 4px;">
-                      ${res.preOrderedItems.map(it => `${it.quantity}x ${it.name}`).join(' • ')} (₹${res.preOrderTotal})
+                      ${res.preOrderedItems.map(it => `${esc(it.quantity)}x ${esc(it.name)}`).join(' • ')} (₹${esc(res.preOrderTotal)})
                     </div>
                   </div>
                 ` : ''}
@@ -336,7 +330,7 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
                     📍 Get Directions
                   </button>
                   ${res.status === 'confirmed' ? `
-                    <button class="btn btn-sm btn-cancel-res" data-id="${res.id}" style="border-radius: var(--radius-full); font-size: 12px; background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); font-weight: 700; padding: 6px 14px;">
+                    <button class="btn btn-sm btn-cancel-res" data-id="${esc(res.id)}" style="border-radius: var(--radius-full); font-size: 12px; background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); font-weight: 700; padding: 6px 14px;">
                       ✕ Cancel Reservation
                     </button>
                   ` : ''}
@@ -357,14 +351,11 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
         btn.addEventListener('click', async () => {
           if (confirm('Are you sure you want to cancel this table reservation?')) {
             const resId = btn.dataset.id;
-            try {
-              const r = await fetch(`/api/reservations/${resId}/cancel`, { method: 'PATCH' });
-              const d = await r.json();
-              if (d.success) {
-                showToast('Table reservation cancelled', 'info');
-                renderProfilePage(container, onNavigate, 'reservations');
-              }
-            } catch (err) {
+            const res = await cancelTableReservation(resId);
+            if (res.success) {
+              showToast('Table reservation cancelled', 'info');
+              renderProfilePage(container, onNavigate, 'reservations');
+            } else {
               showToast('Error cancelling reservation', 'error');
             }
           }

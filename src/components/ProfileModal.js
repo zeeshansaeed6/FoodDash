@@ -5,6 +5,7 @@ import { getCurrentUser, updateUserProfile, saveUserAddress, updateUserAddress, 
 import { openLoginModal } from './LoginModal.js';
 import { showToast } from './Toast.js';
 import { getActiveLocation } from './LocationModal.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let profileModalEl = null;
 let activeTab = 'profile'; // 'profile' | 'addresses' | 'settings'
@@ -152,34 +153,34 @@ function renderProfileTab(container, user) {
             </button>
           `).join('')}
         </div>
-        <input type="hidden" id="edit-avatar-val" value="${user.avatar || '👤'}" />
+        <input type="hidden" id="edit-avatar-val" value="${esc(user.avatar || '👤')}" />
       </div>
 
       <!-- Name & Contact -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
         <div class="form-group">
           <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px;">Full Name</label>
-          <input type="text" class="input-field" id="edit-profile-name" value="${user.name || ''}" placeholder="Your Full Name" required style="width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
+          <input type="text" class="input-field" id="edit-profile-name" value="${esc(user.name || '')}" placeholder="Your Full Name" required style="width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
         </div>
 
         <div class="form-group">
           <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px;">Mobile Number</label>
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="font-size: 13px; color: var(--clr-text-muted); background: rgba(255,255,255,0.05); padding: 10px 12px; border: 1px solid var(--clr-border); border-radius: var(--radius-md);">+91</span>
-            <input type="tel" class="input-field" id="edit-profile-phone" value="${user.phone || ''}" placeholder="10-digit number" maxlength="10" style="flex: 1; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
+            <input type="tel" class="input-field" id="edit-profile-phone" value="${esc(user.phone || '')}" placeholder="10-digit number" maxlength="10" style="flex: 1; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
           </div>
         </div>
       </div>
 
       <div class="form-group">
         <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px;">Email Address</label>
-        <input type="email" class="input-field" id="edit-profile-email" value="${user.email || ''}" placeholder="name@example.com" style="width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
+        <input type="email" class="input-field" id="edit-profile-email" value="${esc(user.email || '')}" placeholder="name@example.com" style="width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
       </div>
 
       <!-- Account Stats Card -->
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 8px;">
         <div style="padding: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); text-align: center;">
-          <div style="font-size: 18px; font-weight: 800; color: var(--clr-primary);">${user.addresses?.length || 0}</div>
+          <div style="font-size: 18px; font-weight: 800; color: var(--clr-primary);">${esc(user.addresses?.length || 0)}</div>
           <div style="font-size: 11px; color: var(--clr-text-muted);">Saved Addresses</div>
         </div>
         <div style="padding: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--clr-border); border-radius: var(--radius-md); text-align: center;">
@@ -278,14 +279,14 @@ function renderAddressesTab(container, user) {
             </div>
             <div class="form-group">
               <label style="display: block; font-size: 12px; margin-bottom: 4px;">Street / Area / Locality</label>
-              <input type="text" id="addr-area" class="input-field" placeholder="e.g. 100ft Road, Indiranagar" required value="${currentLoc.area || ''}" style="width: 100%; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
+              <input type="text" id="addr-area" class="input-field" placeholder="e.g. 100ft Road, Indiranagar" required value="${esc(currentLoc.area || '')}" style="width: 100%; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
             </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label style="display: block; font-size: 12px; margin-bottom: 4px;">City</label>
-              <input type="text" id="addr-city" class="input-field" placeholder="e.g. Bangalore" required value="${currentLoc.cityName || 'Bangalore'}" style="width: 100%; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
+              <input type="text" id="addr-city" class="input-field" placeholder="e.g. Bangalore" required value="${esc(currentLoc.cityName || 'Bangalore')}" style="width: 100%; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--clr-border); background: var(--clr-bg-input);" />
             </div>
             <div class="form-group">
               <label style="display: block; font-size: 12px; margin-bottom: 4px;">Pincode</label>
@@ -320,26 +321,26 @@ function renderAddressesTab(container, user) {
         ` : addresses.map(addr => `
           <div style="padding: 16px; background: rgba(255,255,255,0.03); border: 1px solid ${addr.isDefault ? 'var(--clr-primary)' : 'var(--clr-border)'}; border-radius: var(--radius-md); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
             <div style="display: flex; gap: 12px; align-items: flex-start;">
-              <span style="font-size: 24px; padding: 6px; background: rgba(255,255,255,0.05); border-radius: var(--radius-sm);">${addr.icon || (addr.label === 'Work' ? '💼' : '🏠')}</span>
+              <span style="font-size: 24px; padding: 6px; background: rgba(255,255,255,0.05); border-radius: var(--radius-sm);">${esc(addr.icon || (addr.label === 'Work' ? '💼' : '🏠'))}</span>
               <div>
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                  <span style="font-weight: 700; font-size: 14px;">${addr.label}</span>
+                  <span style="font-weight: 700; font-size: 14px;">${esc(addr.label)}</span>
                   ${addr.isDefault ? `<span style="font-size: 10px; font-weight: bold; background: var(--clr-primary); color: white; padding: 2px 8px; border-radius: var(--radius-full);">DEFAULT</span>` : ''}
                 </div>
                 <div style="font-size: 13px; line-height: 1.4; color: var(--clr-text);">
-                  ${addr.houseNo ? `${addr.houseNo}, ` : ''}${addr.street ? `${addr.street}, ` : ''}${addr.area}, ${addr.city} ${addr.pincode ? `- ${addr.pincode}` : ''}
+                  ${addr.houseNo ? `${esc(addr.houseNo)}, ` : ''}${addr.street ? `${esc(addr.street)}, ` : ''}${esc(addr.area)}, ${esc(addr.city)} ${addr.pincode ? `- ${esc(addr.pincode)}` : ''}
                 </div>
-                ${addr.landmark ? `<div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">📍 Landmark: ${addr.landmark}</div>` : ''}
+                ${addr.landmark ? `<div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">📍 Landmark: ${esc(addr.landmark)}</div>` : ''}
               </div>
             </div>
 
             <div style="display: flex; gap: 6px;">
               ${!addr.isDefault ? `
-                <button class="btn btn-ghost btn-sm set-default-addr-btn" data-id="${addr.id}" title="Set as default" style="font-size: 11px; padding: 4px 8px;">
+                <button class="btn btn-ghost btn-sm set-default-addr-btn" data-id="${esc(addr.id)}" title="Set as default" style="font-size: 11px; padding: 4px 8px;">
                   ⭐ Default
                 </button>
               ` : ''}
-              <button class="btn btn-ghost btn-sm delete-addr-btn" data-id="${addr.id}" title="Delete address" style="color: #ff5252; font-size: 12px; padding: 4px 8px;">
+              <button class="btn btn-ghost btn-sm delete-addr-btn" data-id="${esc(addr.id)}" title="Delete address" style="color: #ff5252; font-size: 12px; padding: 4px 8px;">
                 🗑️
               </button>
             </div>

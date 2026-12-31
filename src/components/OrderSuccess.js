@@ -3,6 +3,7 @@
 // ============================================================
 import { openLiveTracking } from './LiveTrackingModal.js';
 import { sounds } from '../utils/audio.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function showOrderSuccess(onGoHome, order = null) {
   const overlay = document.createElement('div');
@@ -25,7 +26,7 @@ export function showOrderSuccess(onGoHome, order = null) {
       </div>
 
       <h2 class="order-success__title">Order Placed! 🎉</h2>
-      <p class="order-success__subtitle">Payment verified • Ref ID: <b>${orderId}</b></p>
+      <p class="order-success__subtitle">Payment verified • Ref ID: <b>${esc(orderId)}</b></p>
 
       <div class="order-success__details">
         <div class="order-success__track-steps">

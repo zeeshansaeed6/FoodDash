@@ -5,6 +5,7 @@ import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { getCurrentUser } from '../api/client.js';
 import { fetchRestaurantTables, bookTableReservation } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let modalOverlay = null;
 let currentRest = null;
@@ -134,7 +135,7 @@ function renderModal() {
               <h3 style="font-size: 18px; font-weight: 800; margin: 0; color: white;">Table & Dine-in Reservation</h3>
               <span class="badge" style="background: rgba(34,197,94,0.2); color: #4ade80; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600;">Instant Confirmation</span>
             </div>
-            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 2px 0 0;">${currentRest.name} • ${currentRest.area || currentRest.city || 'Downtown'}</p>
+            <p style="font-size: 13px; color: var(--clr-text-muted); margin: 2px 0 0;">${esc(currentRest.name)} • ${esc(currentRest.area || currentRest.city || 'Downtown')}</p>
           </div>
         </div>
 
@@ -194,7 +195,7 @@ function renderStepContent(todayStr, tmrwStr, dayAfterStr) {
             </button>
             <div class="tb-custom-date-box">
               <span style="font-size: 11px; color: var(--clr-text-muted);">Pick Custom</span>
-              <input type="date" id="tb-custom-date" value="${bookingState.date}" min="${todayStr}" class="tb-date-input" />
+              <input type="date" id="tb-custom-date" value="${esc(bookingState.date)}" min="${todayStr}" class="tb-date-input" />
             </div>
           </div>
         </div>
@@ -383,15 +384,15 @@ function renderStepContent(todayStr, tmrwStr, dayAfterStr) {
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
             <div>
               <label style="font-size: 11px; color: var(--clr-text-muted); display: block; margin-bottom: 4px;">Full Name *</label>
-              <input type="text" id="tb-name" value="${bookingState.customerName}" placeholder="e.g. Rahul Sharma" class="tb-input" required />
+              <input type="text" id="tb-name" value="${esc(bookingState.customerName)}" placeholder="e.g. Rahul Sharma" class="tb-input" required />
             </div>
             <div>
               <label style="font-size: 11px; color: var(--clr-text-muted); display: block; margin-bottom: 4px;">Phone Number *</label>
-              <input type="tel" id="tb-phone" value="${bookingState.customerPhone}" placeholder="e.g. 9876543210" class="tb-input" required />
+              <input type="tel" id="tb-phone" value="${esc(bookingState.customerPhone)}" placeholder="e.g. 9876543210" class="tb-input" required />
             </div>
             <div>
               <label style="font-size: 11px; color: var(--clr-text-muted); display: block; margin-bottom: 4px;">Email (For Pass PDF)</label>
-              <input type="email" id="tb-email" value="${bookingState.customerEmail}" placeholder="e.g. rahul@example.com" class="tb-input" />
+              <input type="email" id="tb-email" value="${esc(bookingState.customerEmail)}" placeholder="e.g. rahul@example.com" class="tb-input" />
             </div>
           </div>
         </div>
@@ -399,7 +400,7 @@ function renderStepContent(todayStr, tmrwStr, dayAfterStr) {
         <!-- Special Requests -->
         <div class="tb-section" style="margin-top: 20px;">
           <label class="tb-label">✍️ Special Requests / Dining Notes (Optional)</label>
-          <textarea id="tb-notes" placeholder="e.g., Baby highchair needed, quiet corner preferred, please decorate table with candles, allergic to peanuts..." class="tb-textarea">${bookingState.specialRequests}</textarea>
+          <textarea id="tb-notes" placeholder="e.g., Baby highchair needed, quiet corner preferred, please decorate table with candles, allergic to peanuts..." class="tb-textarea">${esc(bookingState.specialRequests)}</textarea>
         </div>
       </div>
     `;
@@ -440,7 +441,7 @@ function renderStepContent(todayStr, tmrwStr, dayAfterStr) {
             const items = currentRest.menu[cat] || [];
             return `
               <div class="tb-menu-cat-block">
-                <h5 class="tb-menu-cat-title">${cat}</h5>
+                <h5 class="tb-menu-cat-title">${esc(cat)}</h5>
                 <div class="tb-menu-cat-grid">
                   ${items.map(item => {
                     const inCart = preOrderCart[item.id]?.count || 0;
@@ -449,17 +450,17 @@ function renderStepContent(todayStr, tmrwStr, dayAfterStr) {
                         <div style="flex: 1;">
                           <div style="display: flex; align-items: center; gap: 6px;">
                             <span class="${item.isVeg ? 'veg-badge' : 'non-veg-badge'}" style="font-size: 10px;">●</span>
-                            <span style="font-weight: 600; font-size: 13px; color: white;">${item.name}</span>
+                            <span style="font-weight: 600; font-size: 13px; color: white;">${esc(item.name)}</span>
                           </div>
-                          <div style="font-size: 12px; color: var(--clr-primary); font-weight: 700; margin-top: 2px;">₹${item.price}</div>
+                          <div style="font-size: 12px; color: var(--clr-primary); font-weight: 700; margin-top: 2px;">₹${esc(item.price)}</div>
                         </div>
                         <div class="tb-item-counter">
                           ${inCart > 0 ? `
-                            <button type="button" class="tb-ic-btn" data-action="minus" data-id="${item.id}">-</button>
+                            <button type="button" class="tb-ic-btn" data-action="minus" data-id="${esc(item.id)}">-</button>
                             <span class="tb-ic-val">${inCart}</span>
-                            <button type="button" class="tb-ic-btn" data-action="plus" data-id="${item.id}">+</button>
+                            <button type="button" class="tb-ic-btn" data-action="plus" data-id="${esc(item.id)}">+</button>
                           ` : `
-                            <button type="button" class="btn btn-outline btn-sm tb-add-btn" data-action="add" data-id="${item.id}">+ Add</button>
+                            <button type="button" class="btn btn-outline btn-sm tb-add-btn" data-action="add" data-id="${esc(item.id)}">+ Add</button>
                           `}
                         </div>
                       </div>
@@ -500,12 +501,12 @@ function renderConfirmedPass(res) {
         <div class="tb-ticket-header">
           <div>
             <div style="font-size: 11px; color: var(--clr-text-muted); text-transform: uppercase; letter-spacing: 1px;">Dine-in Pass</div>
-            <div style="font-size: 18px; font-weight: 800; color: white;">${res.restaurantName}</div>
-            <div style="font-size: 12px; color: var(--clr-text-muted);">📍 ${res.restaurantAddress}</div>
+            <div style="font-size: 18px; font-weight: 800; color: white;">${esc(res.restaurantName)}</div>
+            <div style="font-size: 12px; color: var(--clr-text-muted);">📍 ${esc(res.restaurantAddress)}</div>
           </div>
           <div class="tb-ticket-id">
             <span style="font-size: 10px; color: var(--clr-text-muted);">Booking ID</span>
-            <span style="font-weight: 800; font-family: monospace; font-size: 14px; color: var(--clr-primary);">${res.id}</span>
+            <span style="font-weight: 800; font-family: monospace; font-size: 14px; color: var(--clr-primary);">${esc(res.id)}</span>
           </div>
         </div>
 
@@ -519,27 +520,27 @@ function renderConfirmedPass(res) {
           <div class="tb-ticket-grid">
             <div class="tb-info-box">
               <span class="tb-info-lbl">Date</span>
-              <span class="tb-info-val">📅 ${res.date}</span>
+              <span class="tb-info-val">📅 ${esc(res.date)}</span>
             </div>
             <div class="tb-info-box">
               <span class="tb-info-lbl">Time Slot</span>
-              <span class="tb-info-val">⏰ ${res.timeSlot}</span>
+              <span class="tb-info-val">⏰ ${esc(res.timeSlot)}</span>
             </div>
             <div class="tb-info-box">
               <span class="tb-info-lbl">Guests</span>
-              <span class="tb-info-val">👥 ${res.guests} Persons</span>
+              <span class="tb-info-val">👥 ${esc(res.guests)} Persons</span>
             </div>
             <div class="tb-info-box">
               <span class="tb-info-lbl">Reserved Table</span>
-              <span class="tb-info-val">🪑 ${res.tableNames}</span>
+              <span class="tb-info-val">🪑 ${esc(res.tableNames)}</span>
             </div>
             <div class="tb-info-box">
               <span class="tb-info-lbl">Guest Name</span>
-              <span class="tb-info-val">👤 ${res.customerName}</span>
+              <span class="tb-info-val">👤 ${esc(res.customerName)}</span>
             </div>
             <div class="tb-info-box">
               <span class="tb-info-lbl">Occasion</span>
-              <span class="tb-info-val">🎉 ${res.occasion}</span>
+              <span class="tb-info-val">🎉 ${esc(res.occasion)}</span>
             </div>
           </div>
 
@@ -548,8 +549,8 @@ function renderConfirmedPass(res) {
               <div style="font-size: 11px; color: var(--clr-text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Pre-Ordered Dishes (Chef Express)</div>
               ${res.preOrderedItems.map(it => `
                 <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px;">
-                  <span>${it.quantity}x ${it.name}</span>
-                  <span style="font-weight: 600;">₹${it.price * it.quantity}</span>
+                  <span>${esc(it.quantity)}x ${esc(it.name)}</span>
+                  <span style="font-weight: 600;">₹${esc(it.price * it.quantity)}</span>
                 </div>
               `).join('')}
               <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; border-top: 1px dashed var(--clr-glass-border); padding-top: 4px; margin-top: 4px; color: var(--clr-primary);">

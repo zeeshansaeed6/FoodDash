@@ -3,7 +3,6 @@
 // ============================================================
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -18,8 +17,6 @@ import aiRoutes from './routes/ai.js';
 import paymentRoutes from './routes/payments.js';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
-
-dotenv.config();
 
 const app = express();
 const httpServer = createServer(app);
@@ -83,6 +80,14 @@ if (fs.existsSync(distPath)) {
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
+
+// Error handler: answer with JSON and never leak a stack trace
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  if (status >= 500) console.error(`[API] ${req.method} ${req.path} failed:`, err);
+  res.status(status).json({ success: false, message: status < 500 ? 'Invalid request' : 'Something went wrong. Please try again.' });
+});
 
 // WebSockets Logic
 io.on('connection', (socket) => {

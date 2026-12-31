@@ -7,6 +7,7 @@ import { sounds } from '../utils/audio.js';
 import { fetchRestaurants } from '../api/client.js';
 import { getActiveLocation } from './LocationModal.js';
 import { getFoodImage } from '../utils/foodImages.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let modalOverlayEl = null;
 let onNavigateCallback = null;
@@ -120,7 +121,7 @@ async function renderAICravingView() {
 
         <!-- AI Match Generator Button -->
         <button class="btn btn-primary" id="ai-generate-btn" style="padding: 12px; font-size: 14px; font-weight: 700; border-radius: 12px; background: linear-gradient(135deg, #ff4757, #9b5de5); border: none; box-shadow: 0 6px 20px rgba(155, 93, 229, 0.35);">
-          🪄 Generate AI Craving Matches in ${loc.city || 'Your City'}
+          🪄 Generate AI Craving Matches in ${esc(loc.city || 'Your City')}
         </button>
 
         <!-- Recommendations Container -->
@@ -252,24 +253,24 @@ async function renderAICravingView() {
             const foodImg = (pick.item.image && !pick.item.image.includes('/images/rest')) ? pick.item.image : getFoodImage(pick.item.name, '', pick.item.isVeg);
             return `
             <div class="ai-match-card" style="background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 12px; padding: 14px; display: flex; gap: 14px; align-items: center; transition: all 0.2s;">
-              <img src="${foodImg}" alt="${pick.item.name}" style="width: 72px; height: 72px; border-radius: 10px; object-fit: cover;" />
+              <img src="${esc(foodImg)}" alt="${esc(pick.item.name)}" style="width: 72px; height: 72px; border-radius: 10px; object-fit: cover;" />
               
               <div style="flex: 1;">
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span class="veg-indicator ${pick.item.isVeg ? '' : 'nonveg'}"></span>
-                  <span style="font-weight: 700; font-size: 14px; color: white;">${pick.item.name}</span>
+                  <span style="font-weight: 700; font-size: 14px; color: white;">${esc(pick.item.name)}</span>
                 </div>
                 <div style="font-size: 12px; color: var(--clr-text-muted); margin-top: 2px;">
-                  from <b style="color: white;">${pick.restaurant.name}</b> • ⭐ ${pick.restaurant.rating} (${pick.restaurant.deliveryTime})
+                  from <b style="color: white;">${esc(pick.restaurant.name)}</b> • ⭐ ${esc(pick.restaurant.rating)} (${esc(pick.restaurant.deliveryTime)})
                 </div>
                 <div style="font-size: 11px; color: #ffb703; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
-                  <span>💡</span> <span>${pick.reason}</span>
+                  <span>💡</span> <span>${esc(pick.reason)}</span>
                 </div>
               </div>
 
               <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
-                <div style="font-size: 15px; font-weight: 800; color: var(--clr-primary);">₹${pick.item.price}</div>
-                <button class="btn btn-primary btn-sm ai-add-btn" data-rest-id="${pick.restaurant.id}" data-rest-name="${pick.restaurant.name}" data-item-idx="${idx}" style="padding: 6px 14px; font-size: 12px; border-radius: 8px;">
+                <div style="font-size: 15px; font-weight: 800; color: var(--clr-primary);">₹${esc(pick.item.price)}</div>
+                <button class="btn btn-primary btn-sm ai-add-btn" data-rest-id="${esc(pick.restaurant.id)}" data-rest-name="${esc(pick.restaurant.name)}" data-item-idx="${idx}" style="padding: 6px 14px; font-size: 12px; border-radius: 8px;">
                   + Add
                 </button>
               </div>

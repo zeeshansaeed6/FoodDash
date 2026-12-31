@@ -5,6 +5,7 @@ import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { mountActiveGoogleMap } from '../utils/googleMaps.js';
 import { trackOrderLive, getSocketConnection } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let trackingModalEl = null;
 let currentOrderId = null;
@@ -55,13 +56,13 @@ async function renderLiveTracking() {
           <div>
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; animation: blink 1.2s infinite;"></span>
-              <span style="font-size: 11px; color: var(--clr-text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Real-Time GPS Live Radar • ${data.orderId}</span>
+              <span style="font-size: 11px; color: var(--clr-text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Real-Time GPS Live Radar • ${esc(data.orderId)}</span>
             </div>
-            <h3 style="font-size: 18px; font-weight: 800; margin: 3px 0 0; color: white;">${data.restaurantName}</h3>
+            <h3 style="font-size: 18px; font-weight: 800; margin: 3px 0 0; color: white;">${esc(data.restaurantName)}</h3>
           </div>
           <div style="text-align: right;">
             <div style="font-size: 11px; color: var(--clr-text-muted);">Estimated Arrival</div>
-            <div style="font-size: 18px; font-weight: 800; color: hsl(140, 90%, 65%);" id="track-eta">${data.etaMins > 0 ? `${data.etaMins} mins` : 'Arrived! 🎉'}</div>
+            <div style="font-size: 18px; font-weight: 800; color: hsl(140, 90%, 65%);" id="track-eta">${data.etaMins > 0 ? `${esc(data.etaMins)} mins` : 'Arrived! 🎉'}</div>
           </div>
         </div>
       </div>
@@ -75,15 +76,15 @@ async function renderLiveTracking() {
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; background: rgba(15, 23, 42, 0.85); border-bottom: 1px solid var(--clr-border); padding: 10px 16px; text-align: center; font-size: 12px;">
         <div style="border-right: 1px solid var(--clr-border); padding: 2px;">
           <div style="color: var(--clr-text-muted); font-size: 10px; font-weight: bold; text-transform: uppercase;">Distance Remaining</div>
-          <div style="font-weight: 800; color: #fde047; font-size: 14px; margin-top: 2px;" id="track-distance-text">${data.distanceRemainingKm || 0.8} km</div>
+          <div style="font-weight: 800; color: #fde047; font-size: 14px; margin-top: 2px;" id="track-distance-text">${esc(data.distanceRemainingKm || 0.8)} km</div>
         </div>
         <div style="border-right: 1px solid var(--clr-border); padding: 2px;">
           <div style="color: var(--clr-text-muted); font-size: 10px; font-weight: bold; text-transform: uppercase;">Live Speed</div>
-          <div style="font-weight: 800; color: #60a5fa; font-size: 14px; margin-top: 2px;" id="track-speed-text">${data.speedKmh || 28} km/h</div>
+          <div style="font-weight: 800; color: #60a5fa; font-size: 14px; margin-top: 2px;" id="track-speed-text">${esc(data.speedKmh || 28)} km/h</div>
         </div>
         <div style="padding: 2px;">
           <div style="color: var(--clr-text-muted); font-size: 10px; font-weight: bold; text-transform: uppercase;">Delivery Status</div>
-          <div style="font-weight: 800; color: #34d399; font-size: 13px; margin-top: 2px; text-transform: capitalize;" id="track-status-badge">${(data.status || 'On Way').replace(/_/g, ' ')}</div>
+          <div style="font-weight: 800; color: #34d399; font-size: 13px; margin-top: 2px; text-transform: capitalize;" id="track-status-badge">${esc((data.status || 'On Way').replace(/_/g, ' '))}</div>
         </div>
       </div>
 
@@ -97,10 +98,10 @@ async function renderLiveTracking() {
             </div>
             <div>
               <div style="font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px;">
-                ${driver.name} <span class="badge" style="background: var(--clr-success); color: white; font-size: 11px; padding: 2px 6px;">★ ${driver.rating}</span>
+                ${esc(driver.name)} <span class="badge" style="background: var(--clr-success); color: white; font-size: 11px; padding: 2px 6px;">★ ${esc(driver.rating)}</span>
               </div>
               <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 2px;">
-                ${driver.vehicle} • 🌡️ Vaccinated & Sanitized
+                ${esc(driver.vehicle)} • 🌡️ Vaccinated & Sanitized
               </div>
             </div>
           </div>
@@ -122,8 +123,8 @@ async function renderLiveTracking() {
                 ${step.completed ? '✓' : step.id + 1}
               </div>
               <div style="flex: 1;">
-                <div style="font-weight: bold; font-size: 13px;">${step.label}</div>
-                <div style="font-size: 11px; color: var(--clr-text-muted);">${step.time}</div>
+                <div style="font-weight: bold; font-size: 13px;">${esc(step.label)}</div>
+                <div style="font-size: 11px; color: var(--clr-text-muted);">${esc(step.time)}</div>
               </div>
             </div>
           `).join('')}
@@ -132,7 +133,7 @@ async function renderLiveTracking() {
         <!-- Tax Invoice & Delivery Address Footer -->
         <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--clr-border); display: flex; justify-content: space-between; align-items: center;">
           <div style="font-size: 12px; color: var(--clr-text-muted);">
-            📍 Destination: <b>${custLoc.address || 'Doorstep'}</b>
+            📍 Destination: <b>${esc(custLoc.address || 'Doorstep')}</b>
           </div>
           <button class="btn btn-secondary btn-sm" id="view-invoice-btn" style="font-size: 12px; border-radius: var(--radius-md);">
             📄 Invoice

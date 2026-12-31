@@ -4,6 +4,7 @@
 import { foodReels } from '../data/foodReelsData.js';
 import { addToCart, getCartCount } from './CartState.js';
 import { showToast } from './Toast.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let reelsModalEl = null;
 let currentReelIndex = 0;
@@ -190,8 +191,8 @@ function renderCurrentReel() {
             <div style="display: flex; gap: 8px; align-items: flex-start;">
               <span style="font-size: 18px;">${c.avatar}</span>
               <div>
-                <div style="font-size: 11px; font-weight: 800; color: #e2e8f0;">${c.user} <span style="font-size: 9px; color: #64748b; font-weight: normal;">• ${c.time}</span></div>
-                <div style="font-size: 11px; color: #94a3b8; line-height: 1.3;">${c.text}</div>
+                <div style="font-size: 11px; font-weight: 800; color: #e2e8f0;">${esc(c.user)} <span style="font-size: 9px; color: #64748b; font-weight: normal;">• ${c.time}</span></div>
+                <div style="font-size: 11px; color: #94a3b8; line-height: 1.3;">${esc(c.text)}</div>
               </div>
             </div>
           `).join('')}

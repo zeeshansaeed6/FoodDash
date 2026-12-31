@@ -224,7 +224,10 @@ npm install
 Create a `.env` file in the root directory:
 ```env
 PORT=5000
-JWT_SECRET=your_super_secret_jwt_key_here
+# Any long random text. Create one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_SECRET=
+# Optional: turns on Google sign-in (an OAuth "Web application" client ID from Google Cloud)
+GOOGLE_CLIENT_ID=
 VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
 ```
 
@@ -235,6 +238,8 @@ npm run dev
 ```
 
 > **🎉 Success!** The frontend will be live at `http://localhost:5173` and the API at `http://localhost:5000`.
+
+`npm run dev` runs the server in **demo mode**: phone OTPs are shown on screen, and any signed-in user can manage the sample restaurants and riders. `npm start` (production) turns this off, so people sign in with email or Google and manage only the restaurants and rider profiles they registered.
 
 ### 5️⃣ Mobile App (Expo Go)
 To experience FoodDash on your phone via the React Native wrapper:

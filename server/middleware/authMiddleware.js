@@ -3,13 +3,13 @@
 // ============================================================
 import jwt from 'jsonwebtoken';
 import { db } from '../db.js';
+import { config } from '../config.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fooddash_super_secure_jwt_secret_2026';
 
 export function generateToken(user) {
   return jwt.sign(
     { id: user.id, name: user.name, phone: user.phone, email: user.email },
-    JWT_SECRET,
+    config.jwtSecret,
     { expiresIn: '30d' }
   );
 }
@@ -22,7 +22,7 @@ export function requireAuth(req, res, next) {
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, config.jwtSecret);
     const user = db.findUserById(decoded.id);
     if (!user) {
       return res.status(401).json({ success: false, message: 'User account not found or expired.' });
@@ -39,7 +39,7 @@ export function optionalAuth(req, res, next) {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const decoded = jwt.verify(token, config.jwtSecret);
       req.user = db.findUserById(decoded.id) || null;
     } catch {
       req.user = null;

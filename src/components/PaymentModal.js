@@ -5,6 +5,7 @@ import { showOrderSuccess } from './OrderSuccess.js';
 import { getActiveDeliveryLocation } from './LocationModal.js';
 import { fireFoodConfetti } from '../utils/confetti.js';
 import { playSuccessChime } from '../utils/soundEffects.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let paymentModalEl = null;
 let currentOrderData = null;
@@ -55,7 +56,7 @@ function renderPaymentPortal() {
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; background: rgba(255,255,255,0.05); padding: 10px 14px; border-radius: var(--radius-md);">
           <div>
-            <div style="font-size: 11px; color: var(--clr-text-muted);">Paying to: <b style="color: white;">${restaurantName}</b></div>
+            <div style="font-size: 11px; color: var(--clr-text-muted);">Paying to: <b style="color: white;">${esc(restaurantName)}</b></div>
             <div style="font-size: 11px; color: var(--clr-text-secondary);">${items.length} ${items.length === 1 ? 'item' : 'items'} • Doorstep Delivery</div>
           </div>
           <div style="text-align: right;">

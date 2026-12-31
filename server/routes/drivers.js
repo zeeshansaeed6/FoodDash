@@ -3,21 +3,31 @@
 // ============================================================
 import express from 'express';
 import { db } from '../db.js';
+import { requireAuth } from '../middleware/authMiddleware.js';
+import { canManageDriver, forbidden } from '../access.js';
 
 const router = express.Router();
 
+// Full details for the user's own rider profiles, and only the public ones for everyone else's
+function driverView(user, driver) {
+  const { userId, ...own } = driver;
+  if (canManageDriver(user, driver)) return { ...own, isMine: true };
+  const { id, name, city, zone, vehicleType, rating, totalTrips, status, avatar, isTopPerformer } = driver;
+  return { id, name, city, zone, vehicleType, rating, totalTrips, status, avatar, isTopPerformer, isMine: false };
+}
+
 // 1. GET /api/drivers - Fetch all registered riders / fleet directory
-router.get('/', (req, res) => {
+router.get('/', requireAuth, (req, res) => {
   try {
     const { city } = req.query;
     let drivers = db.getAllDrivers();
     if (city) {
-      drivers = drivers.filter(d => d.city?.toLowerCase() === city.toLowerCase());
+      drivers = drivers.filter(d => d.city?.toLowerCase() === String(city).toLowerCase());
     }
     res.json({
       success: true,
       count: drivers.length,
-      drivers
+      drivers: drivers.map(d => driverView(req.user, d))
     });
   } catch (err) {
     console.error('Error fetching drivers:', err);
@@ -26,7 +36,7 @@ router.get('/', (req, res) => {
 });
 
 // 2. POST /api/drivers/register - Register a new delivery rider
-router.post('/register', (req, res) => {
+router.post('/register', requireAuth, (req, res) => {
   try {
     const {
       name,
@@ -43,8 +53,13 @@ router.post('/register', (req, res) => {
     if (!name || !phone) {
       return res.status(400).json({ success: false, message: 'Name and Phone Number are required' });
     }
+    const fields = [name, phone, email, city, zone, vehicleType, vehicleNumber, licenseNumber, avatar];
+    if (fields.some(value => value && typeof value !== 'string')) {
+      return res.status(400).json({ success: false, message: 'Rider details must be text' });
+    }
 
     const newDriver = db.registerDriver({
+      userId: req.user.id,
       name: name.trim(),
       phone: phone.trim(),
       email: email ? email.trim() : '',
@@ -59,7 +74,7 @@ router.post('/register', (req, res) => {
     res.status(201).json({
       success: true,
       message: `Welcome to the FoodDash Fleet, ${newDriver.name}! ₹500 Onboarding bonus credited.`,
-      driver: newDriver
+      driver: driverView(req.user, newDriver)
     });
   } catch (err) {
     console.error('Error registering driver:', err);
@@ -68,51 +83,40 @@ router.post('/register', (req, res) => {
 });
 
 // 3. GET /api/drivers/:id - Get specific driver profile
-router.get('/:id', (req, res) => {
+router.get('/:id', requireAuth, (req, res) => {
   try {
     const driver = db.getDriverById(req.params.id);
     if (!driver) {
       return res.status(404).json({ success: false, message: 'Driver not found' });
     }
-    res.json({ success: true, driver });
+    res.json({ success: true, driver: driverView(req.user, driver) });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to retrieve driver profile' });
   }
 });
 
 // 4. PUT /api/drivers/:id/status - Toggle driver duty status (online / offline)
-router.put('/:id/status', (req, res) => {
+router.put('/:id/status', requireAuth, (req, res) => {
   try {
-    const { status } = req.body;
-    const updated = db.updateDriverStatus(req.params.id, status || 'online');
-    if (!updated) {
+    const { status = 'online' } = req.body;
+    if (!['online', 'offline'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Status must be online or offline' });
+    }
+    const driver = db.getDriverById(req.params.id);
+    if (!driver) {
       return res.status(404).json({ success: false, message: 'Driver not found' });
     }
+    if (!canManageDriver(req.user, driver)) {
+      return forbidden(res, 'This is not your rider profile.');
+    }
+    const updated = db.updateDriverStatus(driver.id, status);
     res.json({
       success: true,
       message: `Duty status updated to ${status}`,
-      driver: updated
+      driver: driverView(req.user, updated)
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to update duty status' });
-  }
-});
-
-// 5. POST /api/drivers/:id/earnings - Add trip payout
-router.post('/:id/earnings', (req, res) => {
-  try {
-    const { amount = 60 } = req.body;
-    const updated = db.addDriverEarnings(req.params.id, amount);
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'Driver not found' });
-    }
-    res.json({
-      success: true,
-      message: `₹${amount} payout added to driver balance`,
-      driver: updated
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Failed to record earnings' });
   }
 });
 

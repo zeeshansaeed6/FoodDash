@@ -15,6 +15,7 @@ import { openGroupOrderModal } from '../components/GroupOrderModal.js';
 import { getDashCoins } from '../components/CartState.js';
 import { autoEnhance3DCards } from '../utils/threeDPhysics.js';
 import { renderFoodStoriesBar } from '../components/FoodStoriesBar.js';
+import { esc } from '../utils/escapeHtml.js';
 
 export function renderHomePage(container, onNavigate) {
   container.innerHTML = '';
@@ -182,7 +183,7 @@ export function renderHomePage(container, onNavigate) {
   restHeader.innerHTML = `
     <div class="section-header">
       <div>
-        <h2 class="section-title" id="restaurants-section-title">🍽️ Delivery Restaurants in ${loc.cityName}</h2>
+        <h2 class="section-title" id="restaurants-section-title">🍽️ Delivery Restaurants in ${esc(loc.cityName)}</h2>
         <p class="section-subtitle" id="restaurant-count">Loading restaurants...</p>
       </div>
     </div>
@@ -253,7 +254,7 @@ export function renderHomePage(container, onNavigate) {
       grid.innerHTML = `
         <div class="no-results" style="grid-column: 1 / -1;">
           <div class="no-results__icon">🔍</div>
-          <div class="no-results__title">No matching restaurants in ${loc.cityName}</div>
+          <div class="no-results__title">No matching restaurants in ${esc(loc.cityName)}</div>
           <div class="no-results__desc">Try choosing another city or clearing your filter criteria</div>
         </div>
       `;

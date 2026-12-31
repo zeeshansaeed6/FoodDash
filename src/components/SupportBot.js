@@ -2,6 +2,8 @@
 // AI Foodie Assistant & 24x7 Customer Support Chatbot
 // ============================================================
 import { sounds } from '../utils/audio.js';
+import { apiRequest } from '../api/client.js';
+import { esc } from '../utils/escapeHtml.js';
 
 let botWidgetEl = null;
 let isOpen = false;
@@ -113,17 +115,16 @@ function renderBotWidget() {
     messagesEl.scrollTop = messagesEl.scrollHeight;
 
     try {
-      const res = await fetch('/api/orders/support/chat', {
+      const res = await apiRequest('/orders/support/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text })
-      }).then(r => r.json());
+      });
 
       typing.remove();
 
       const botMsg = document.createElement('div');
       botMsg.style.cssText = 'background: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: 14px; border-top-left-radius: 2px; padding: 10px 14px; font-size: 13px; max-width: 85%; line-height: 1.4;';
-      botMsg.innerHTML = res.reply ? res.reply.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>') : 'I am here to help!';
+      botMsg.innerHTML = res.reply ? esc(res.reply).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>') : 'I am here to help!';
       messagesEl.appendChild(botMsg);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       sounds.playChime();
