@@ -3,7 +3,7 @@
 // ============================================================
 import express from 'express';
 import { categories, offers, db } from '../db.js';
-import { getRestaurantsForLocation } from '../menus.js';
+import { getRestaurantsForLocation, findRestaurant } from '../menus.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { requireRestaurantAccess } from '../access.js';
 import { config } from '../config.js';
@@ -101,10 +101,7 @@ router.get('/', (req, res) => {
 // 2. Get Restaurant by ID
 router.get('/:id', (req, res) => {
   const { id } = req.params;
-  const { cityId = 'bangalore', cityName = 'Bangalore', area = '' } = req.query;
-
-  const list = getRestaurantsForLocation(cityId, cityName, area);
-  const restaurant = list.find(r => r.id === parseInt(id));
+  const restaurant = findRestaurant(parseInt(id), req.query);
 
   if (!restaurant) {
     return res.status(404).json({ success: false, message: 'Restaurant not found' });
@@ -177,6 +174,10 @@ router.post('/:id/menu', requireAuth, requireRestaurantAccess, (req, res) => {
     isBestseller: Boolean(isBestseller),
     image: image || '/images/rest2.jpg'
   });
+
+  if (!result.restaurant) {
+    return res.status(400).json({ success: false, message: 'The menu of a sample restaurant cannot be changed' });
+  }
 
   res.json({
     success: true,

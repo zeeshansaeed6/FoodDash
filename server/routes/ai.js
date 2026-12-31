@@ -2,7 +2,7 @@
 // FoodDash — AI Food Concierge & Natural Language Search API
 // ============================================================
 import express from 'express';
-import { generateRestaurantsForCity, db } from '../db.js';
+import { getRestaurantsForLocation } from '../menus.js';
 
 const router = express.Router();
 
@@ -16,12 +16,13 @@ router.post('/concierge', (req, res) => {
       return res.status(400).json({ success: false, message: 'Prompt query is required' });
     }
 
-    // Retrieve all restaurants in current city
-    const baseRestaurants = generateRestaurantsForCity(cityId, cityName, area);
-    const customRestaurants = db.getCustomRestaurants().filter(r =>
-      r.cityId === cityId || r.cityName?.toLowerCase() === cityName.toLowerCase() || cityId === 'all'
-    );
-    const allRestaurants = [...customRestaurants, ...baseRestaurants];
+    // Retrieve all restaurants in current city that can take an order now, with the dishes they have left
+    const allRestaurants = getRestaurantsForLocation(cityId, cityName, area)
+      .filter(r => r.isOutletOpen)
+      .map(r => ({
+        ...r,
+        menu: Object.fromEntries(Object.entries(r.menu).map(([category, dishes]) => [category, dishes.filter(d => !d.isSoldOut)]))
+      }));
 
     // Detect Intent Attributes
     const isVegQuery = cleanPrompt.includes('veg') || cleanPrompt.includes('vegetarian') || cleanPrompt.includes('jain') || cleanPrompt.includes('paneer') || cleanPrompt.includes('salad');

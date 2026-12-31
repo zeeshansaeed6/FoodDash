@@ -696,7 +696,14 @@
   z-index: 10;
 }
 
-.menu-item__add-btn:hover {
+.menu-item__add-btn:disabled {
+  border-color: var(--clr-border);
+  color: var(--clr-text-muted);
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+
+.menu-item__add-btn:hover:not(:disabled) {
   background: var(--clr-primary);
   color: white;
   transform: translateX(-50%) scale(1.04);
@@ -730,7 +737,12 @@
   transition: background var(--dur-fast);
 }
 
-.menu-item__qty-btn:hover {
+.menu-item__qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu-item__qty-btn:hover:not(:disabled) {
   background: rgba(255,255,255,0.25);
 }
 

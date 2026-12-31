@@ -152,6 +152,12 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
         </span>
       </div>
 
+      ${restaurant.isOutletOpen ? '' : `
+        <div role="status" id="rest-closed-notice" style="margin-top: 14px; padding: 12px 16px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: var(--radius-lg); font-size: 13px; color: var(--clr-text);">
+          <b>Not taking orders right now.</b> You can look through the menu and order when the kitchen opens again.
+        </div>
+      `}
+
       <!-- Dine-in promo strip -->
       <div style="margin-top: 14px; padding: 10px 16px; background: linear-gradient(135deg, rgba(255,107,0,0.12) 0%, rgba(255,107,0,0.03) 100%); border: 1px solid rgba(255,107,0,0.25); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -255,7 +261,7 @@ function renderRestaurantContent(container, restaurant, onNavigate) {
         `;
 
         items.forEach(item => {
-          const itemCard = renderMenuItemCard(item, restaurant.id, restaurant.name);
+          const itemCard = renderMenuItemCard(item, restaurant);
           section.appendChild(itemCard);
         });
 

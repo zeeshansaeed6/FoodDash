@@ -97,7 +97,7 @@ export function renderRestaurantCard(restaurant, onClick) {
           <span>🍽️</span> Book Table
         </button>
         <button class="btn btn-primary btn-sm" style="padding: 4px 14px; font-size: 12px; border-radius: var(--radius-full);" aria-label="View menu for ${esc(restaurant.name)}">
-          Order Now →
+          ${restaurant.isOutletOpen === false ? 'Closed now' : 'Order Now →'}
         </button>
       </div>
     </div>

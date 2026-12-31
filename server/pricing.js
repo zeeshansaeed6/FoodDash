@@ -2,6 +2,7 @@
 // FoodDash — Works out what an order costs from the menu.
 // Prices sent by the browser are never used.
 // ============================================================
+import { db } from './db.js';
 import { findRestaurant } from './menus.js';
 import { calculateBill, checkPromo, priceCustomization, SPEED_FEES } from '../shared/pricing.js';
 import { specialItemsOf } from '../shared/specialItems.js';
@@ -47,7 +48,8 @@ function priceItem(dish, { qty, customization, participant }) {
 }
 
 // Looks up each { id, qty, customization } on the menu.
-// Returns { error }, or { items, itemTotal, restaurantName }.
+// Returns { error }, or { items, itemTotal, restaurantName, soldOut }, where soldOut lists dish names.
+// Table bookings are for later, so it is up to the caller to refuse sold-out dishes.
 export function priceItems(requested, restaurantId, city) {
   if (!Array.isArray(requested) || requested.length === 0) {
     return { error: 'Cannot place empty order' };
@@ -65,6 +67,7 @@ export function priceItems(requested, restaurantId, city) {
   ];
 
   const items = [];
+  const soldOut = [];
   let restaurantName;
   for (const wanted of requested) {
     const dish = isPlainObject(wanted) && menu.find(d => String(d.id) === String(wanted.id));
@@ -79,12 +82,14 @@ export function priceItems(requested, restaurantId, city) {
       return { error: `The options for ${dish.name} are no longer available. Please add it again.` };
     }
     items.push(item);
+    if (dish.isSoldOut) soldOut.push(dish.name);
     restaurantName ??= dish.restaurantName;
   }
 
   return {
     items,
     restaurantName,
+    soldOut,
     itemTotal: items.reduce((sum, item) => sum + item.unitPrice * item.qty, 0)
   };
 }
@@ -102,6 +107,12 @@ export function priceOrder(user, order) {
 
   const priced = priceItems(order.items, order.restaurantId, order);
   if (priced.error) return priced;
+  if (!db.isOutletOpen(Number(order.restaurantId))) {
+    return { error: `${priced.restaurantName} is not taking orders right now. Please try again later.` };
+  }
+  if (priced.soldOut.length > 0) {
+    return { error: `Sold out: ${[...new Set(priced.soldOut)].join(', ')}. Please remove it from your cart to continue.` };
+  }
 
   if (couponCode) {
     const promo = checkPromo(couponCode, priced.itemTotal);

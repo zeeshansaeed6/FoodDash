@@ -7,7 +7,8 @@ import { getFoodImage } from '../utils/foodImages.js';
 import { showToast } from './Toast.js';
 import { esc } from '../utils/escapeHtml.js';
 
-export function renderMenuItemCard(item, restaurantId, restaurantName) {
+export function renderMenuItemCard(item, { id: restaurantId, name: restaurantName, isOutletOpen }) {
+  const unavailable = !isOutletOpen ? 'CLOSED' : item.isSoldOut ? 'SOLD OUT' : '';
   const el = document.createElement('div');
   el.className = 'menu-item';
   el.id = `menu-item-${item.id}`;
@@ -31,7 +32,9 @@ export function renderMenuItemCard(item, restaurantId, restaurantName) {
       </div>
       <div class="menu-item__image-wrap">
         <img class="menu-item__image" src="${esc(foodImg)}" alt="${esc(item.name)}" loading="lazy" />
-        ${qty === 0 ? `
+        ${unavailable && qty === 0 ? `
+          <button class="menu-item__add-btn" disabled>${unavailable}</button>
+        ` : qty === 0 ? `
           <button class="menu-item__add-btn" data-action="custom-add" aria-label="Customize and add ${esc(item.name)} to cart">
             ADD <span style="font-size: 10px; opacity: 0.8;">+</span>
           </button>
@@ -39,12 +42,14 @@ export function renderMenuItemCard(item, restaurantId, restaurantName) {
           <div class="menu-item__qty-controls">
             <button class="menu-item__qty-btn" data-action="remove" aria-label="Remove one ${esc(item.name)}">−</button>
             <span class="menu-item__qty-value">${qty}</span>
-            <button class="menu-item__qty-btn" data-action="add-more" aria-label="Add one more ${esc(item.name)}">+</button>
+            <button class="menu-item__qty-btn" data-action="add-more" ${unavailable ? 'disabled' : ''} aria-label="Add one more ${esc(item.name)}">+</button>
           </div>
         `}
-        <div style="font-size: 10px; color: var(--clr-text-muted); text-align: center; margin-top: 3px; cursor: pointer;" class="customize-link" data-action="custom-add">
-          customisable
-        </div>
+        ${unavailable ? '' : `
+          <div style="font-size: 10px; color: var(--clr-text-muted); text-align: center; margin-top: 3px; cursor: pointer;" class="customize-link" data-action="custom-add">
+            customisable
+          </div>
+        `}
       </div>
     `;
 

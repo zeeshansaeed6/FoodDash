@@ -1444,6 +1444,14 @@ class Database {
     return this.outletSettings[key];
   }
 
+  isOutletOpen(restaurantId) {
+    return this.outletSettings[String(restaurantId)]?.isOutletOpen !== false;
+  }
+
+  isSoldOut(restaurantId, itemId) {
+    return Boolean(this.outletSettings[String(restaurantId)]?.outOfStockItemIds?.includes(itemId));
+  }
+
   updateOutletSettings(restaurantId, updates) {
     const key = String(restaurantId);
     const current = this.getOutletSettings(restaurantId);

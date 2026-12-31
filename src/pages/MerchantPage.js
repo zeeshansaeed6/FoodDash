@@ -3,8 +3,9 @@
 // Multi-Restaurant Authentication, Data Isolation & Kitchen Queue
 // ============================================================
 import { showToast } from '../components/Toast.js';
-import { restaurants as defaultRestaurants } from '../data/restaurants.js';
 import {
+  addMenuItem,
+  fetchRestaurantById,
   fetchRestaurantSettings,
   updateRestaurantSettings,
   toggleMenuItemStock,
@@ -343,8 +344,12 @@ export async function renderMerchantPage(container, onNavigate) {
     const toggleBtn = container.querySelector('#btn-toggle-outlet-status');
     toggleBtn?.addEventListener('click', async () => {
       const nextOpen = !(outletSettings.isOutletOpen !== false);
+      const res = await updateRestaurantSettings(currentMerchant.id, { isOutletOpen: nextOpen });
+      if (!res.success) {
+        showToast(res.message || 'Could not update the kitchen status', '⚠️');
+        return;
+      }
       outletSettings.isOutletOpen = nextOpen;
-      await updateRestaurantSettings(currentMerchant.id, { isOutletOpen: nextOpen });
       showToast(nextOpen ? `${currentMerchant.name} is OPEN for online orders 🟢` : `${currentMerchant.name} orders PAUSED 🔴`, nextOpen ? '🟢' : '🔴');
       renderMerchantDashboard();
     });
@@ -584,9 +589,9 @@ export async function renderMerchantPage(container, onNavigate) {
         });
 
       } else if (activeTab === 'menu') {
-        // Find matching restaurant menu data
-        const matched = defaultRestaurants.find(r => r.id === currentMerchant.id) || defaultRestaurants[0];
-        const menuItems = matched.menu || [];
+        const res = await fetchRestaurantById(currentMerchant.id);
+        const menuItems = Object.entries(res.restaurant?.menu || {})
+          .flatMap(([category, dishes]) => dishes.map(dish => ({ ...dish, category })));
         const outOfStockIds = new Set(outletSettings.outOfStockItemIds || []);
 
         pane.innerHTML = `
@@ -642,6 +647,8 @@ export async function renderMerchantPage(container, onNavigate) {
               outletSettings.outOfStockItemIds = res.settings.outOfStockItemIds || [];
               showToast(nextSold ? `Marked item #${itemId} as Sold Out 🔴` : `Restored item #${itemId} to In Stock 🟢`, nextSold ? '🔴' : '🟢');
               renderTabContent();
+            } else {
+              showToast(res?.message || 'Could not update the dish', '⚠️');
             }
           });
         });
@@ -797,25 +804,23 @@ export async function renderMerchantPage(container, onNavigate) {
           </div>
         `;
 
-        pane.querySelector('#new-dish-form')?.addEventListener('submit', (e) => {
+        pane.querySelector('#new-dish-form')?.addEventListener('submit', async (e) => {
           e.preventDefault();
           const name = pane.querySelector('#dish-name').value;
           const price = parseInt(pane.querySelector('#dish-price').value);
           const category = pane.querySelector('#dish-cat').value;
           const isVeg = pane.querySelector('#dish-is-veg').checked;
 
-          const matched = defaultRestaurants.find(r => r.id === currentMerchant.id);
-          if (matched && matched.menu) {
-            matched.menu.unshift({
-              id: Date.now(),
-              name,
-              price,
-              category,
-              isVeg,
-              description: pane.querySelector('#dish-desc').value || '',
-              rating: 5.0,
-              votes: 1
-            });
+          const res = await addMenuItem(currentMerchant.id, {
+            name,
+            price,
+            category,
+            isVeg,
+            desc: pane.querySelector('#dish-desc').value
+          });
+          if (!res.success) {
+            showToast(res.message || 'Could not add the dish', '⚠️');
+            return;
           }
 
           showToast(`Published "${name}" (₹${price}) to ${currentMerchant.name} menu! 🎉`, '✅');
