@@ -7,103 +7,26 @@ const THEME_KEY = 'fooddash_theme';
 const TEMPLATE_KEY = 'fooddash_template_style';
 
 export const THEMES = [
-  {
-    id: 'cyber-dark',
-    name: 'Midnight Crimson',
-    icon: '🌙',
-    primary: '#ff3366',
-    accent: '#ffb703',
-    bg: '#07090e',
-    desc: 'Deep velvety midnight with energetic coral-crimson'
-  },
-  {
-    id: 'hyper-neon',
-    name: 'Hyper Neon Cyber',
-    icon: '⚡',
-    primary: '#00f0ff',
-    accent: '#ff007f',
-    bg: '#090814',
-    desc: 'Futuristic neon cyan and radiant electric pink'
-  },
-  {
-    id: 'royal-gold',
-    name: 'Royal Dubai Gold',
-    icon: '👑',
-    primary: '#f59e0b',
-    accent: '#e11d48',
-    bg: '#0a0907',
-    desc: 'Luxurious imperial gold with warm amber sheen'
-  },
-  {
-    id: 'sunset-ember',
-    name: 'Sunset Ember',
-    icon: '🔥',
-    primary: '#ff6b35',
-    accent: '#f7b801',
-    bg: '#110b08',
-    desc: 'Warm fiery orange and golden honey'
-  },
-  {
-    id: 'emerald-mint',
-    name: 'Emerald Gourmet',
-    icon: '🌿',
-    primary: '#00e676',
-    accent: '#ffd166',
-    bg: '#05130d',
-    desc: 'Fresh botanical mint and rich forest green'
-  },
-  {
-    id: 'neon-violet',
-    name: 'Neon Amethyst',
-    icon: '💜',
-    primary: '#a855f7',
-    accent: '#ec4899',
-    bg: '#0c0817',
-    desc: 'Cyberpunk violet and electric magenta'
-  },
-  {
-    id: 'ocean-azure',
-    name: 'Ocean Azure',
-    icon: '🌊',
-    primary: '#00b4d8',
-    accent: '#90e0ef',
-    bg: '#040f1a',
-    desc: 'Cool sapphire blue and crystal cyan'
-  },
-  {
-    id: 'luxe-light',
-    name: 'Luxe Daytime',
-    icon: '☀️',
-    primary: '#e11d48',
-    accent: '#f59e0b',
-    bg: '#f8fafc',
-    desc: 'Pristine light background with crisp shadows'
-  }
+  { id: 'haldi', name: 'Haldi', desc: 'Turmeric and brinjal', ground: '#ffc526', ink: '#34123f' },
+  { id: 'raat', name: 'Raat', desc: 'Dark, for late orders', ground: '#1f0b27', ink: '#ffc526' },
+  { id: 'kela', name: 'Kela', desc: 'Banana leaf green', ground: '#1c6b41', ink: '#ffc526' },
+  { id: 'mirchi', name: 'Mirchi', desc: 'Red chilli', ground: '#c3232c', ink: '#ffc526' },
+  { id: 'neel', name: 'Neel', desc: 'Indigo blue', ground: '#1d3a8f', ink: '#ffc526' }
 ];
 
 export const TEMPLATES = [
-  {
-    id: 'modern-glass',
-    name: 'Modern Glassmorphic',
-    icon: '✨',
-    desc: 'Frosted backdrops, glowing borders, smooth rounded corners'
-  },
-  {
-    id: 'clean-minimal',
-    name: 'Crisp Minimalist',
-    icon: '📐',
-    desc: 'Clean geometric lines, compact spacing, focused typography'
-  },
-  {
-    id: 'vibrant-punchy',
-    name: 'Vibrant Dynamic',
-    icon: '⚡',
-    desc: 'High contrast badges, bold accents, prominent elevation'
-  }
+  { id: 'round', name: 'Round' },
+  { id: 'sharp', name: 'Square' }
 ];
 
-let currentTheme = localStorage.getItem(THEME_KEY) || 'cyber-dark';
-let currentTemplate = localStorage.getItem(TEMPLATE_KEY) || 'modern-glass';
+// Styles saved by an older version may no longer exist
+const savedOr = (key, options) => {
+  const saved = localStorage.getItem(key);
+  return options.some(o => o.id === saved) ? saved : options[0].id;
+};
+
+let currentTheme = savedOr(THEME_KEY, THEMES);
+let currentTemplate = savedOr(TEMPLATE_KEY, TEMPLATES);
 let listeners = [];
 
 export function getTheme() {

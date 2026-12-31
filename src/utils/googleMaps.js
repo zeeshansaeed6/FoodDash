@@ -1,5 +1,18 @@
 import { Loader } from '@googlemaps/js-api-loader';
 import { showToast } from '../components/Toast.js';
+import { dialogHtml } from './dialog.js';
+import { esc } from './escapeHtml.js';
+import { icon } from './icons.js';
+
+// The same three colours on every map, whatever the theme, because they sit on satellite photos
+const PIN = { rider: '#ffc526', restaurant: '#c3232c', home: '#15753f' };
+const ROUTE = '#ffc526';
+
+const markerHtml = (iconName, colour, size = 32) => `
+  <span class="map-marker" style="width: ${size}px; height: ${size}px; background: ${colour}; color: ${colour === PIN.rider ? '#34123f' : '#fff'};">${icon(iconName)}</span>
+`;
+
+const mapMessage = (text) => `<p class="map-message">${text}</p>`;
 
 let googleMapsLoaded = false;
 let googleMapsPromise = null;
@@ -27,33 +40,22 @@ export function openGoogleMapsKeyModal() {
 
   const currentKey = getGoogleMapsApiKey();
 
-  overlay.innerHTML = `
-    <div class="login-modal" style="max-width: 480px; padding: 24px;">
-      <button class="login-modal__close" id="gmaps-key-close">✕</button>
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(59, 130, 246, 0.15); display: flex; align-items: center; justify-content: center; font-size: 22px;">
-          🗺️
-        </div>
-        <div>
-          <h3 style="font-size: 18px; font-weight: 800; margin: 0; color: white;">Google Maps Configuration</h3>
-          <p style="font-size: 12px; color: var(--clr-text-muted); margin: 2px 0 0;">Connect your official Maps API Key to unlock real Satellite Maps</p>
-        </div>
+  overlay.innerHTML = dialogHtml({
+    title: 'Google Maps key',
+    subtitle: 'Add your own key to use Google Maps. Leave it empty to use the built-in map.',
+    closeId: 'gmaps-key-close',
+    width: 480,
+    body: `
+      <div class="login-modal__input-group">
+        <label class="login-modal__label" for="gmaps-key-input">Maps JavaScript API key</label>
+        <input type="text" id="gmaps-key-input" value="${esc(currentKey)}" class="login-modal__input" autocomplete="off" spellcheck="false" />
       </div>
-
-      <div style="margin-bottom: 16px;">
-        <label style="font-size: 12px; font-weight: 700; color: var(--clr-text-secondary); text-transform: uppercase; display: block; margin-bottom: 6px;">Google Maps JavaScript API Key</label>
-        <input type="text" id="gmaps-key-input" placeholder="AIzaSy..." value="${currentKey}" class="login-modal__input" style="width: 100%; font-family: monospace; font-size: 13px;" />
-        <div style="font-size: 11px; color: var(--clr-text-muted); margin-top: 6px;">
-          💡 When empty, FoodDash automatically switches to the built-in <b>Offline Radar Map</b>.
-        </div>
-      </div>
-
-      <div style="display: flex; gap: 10px; justify-content: flex-end;">
-        <button class="btn btn-secondary btn-sm" id="gmaps-key-clear">Clear Key</button>
-        <button class="btn btn-primary btn-sm" id="gmaps-key-save">Save & Reload Map</button>
-      </div>
-    </div>
-  `;
+    `,
+    footer: `
+      <button class="btn btn-outline btn-lg" id="gmaps-key-clear">Remove key</button>
+      <button class="btn btn-primary btn-lg" id="gmaps-key-save">Save key</button>
+    `
+  });
 
   document.body.appendChild(overlay);
 
@@ -63,14 +65,14 @@ export function openGoogleMapsKeyModal() {
   overlay.querySelector('#gmaps-key-clear').addEventListener('click', () => {
     setGoogleMapsApiKey('');
     overlay.remove();
-    showToast('Switched to built-in Offline Map 🛰️', 'ℹ️');
+    showToast('Using the built-in map', 'map-trifold');
   });
 
   overlay.querySelector('#gmaps-key-save').addEventListener('click', () => {
     const val = overlay.querySelector('#gmaps-key-input').value;
     setGoogleMapsApiKey(val);
     overlay.remove();
-    showToast('Google Maps settings updated! Reloading...', '✅');
+    showToast('Key saved', 'check');
     setTimeout(() => {
       window.location.reload();
     }, 800);
@@ -127,9 +129,8 @@ export async function mountActiveGoogleMap(container, {
   container.style.position = 'relative';
   container.style.height = height;
   container.style.width = '100%';
-  container.style.borderRadius = '16px';
   container.style.overflow = 'hidden';
-  container.style.background = '#0d1117';
+  container.style.background = 'var(--clr-surface)';
 
   // Check if official Google Maps API is initialized
   const maps = await loadGoogleMapsApi();
@@ -179,7 +180,7 @@ export async function mountActiveGoogleMap(container, {
         map: map,
         suppressMarkers: true,
         polylineOptions: {
-          strokeColor: '#3b82f6',
+          strokeColor: ROUTE,
           strokeOpacity: 0.9,
           strokeWeight: 5
         }
@@ -196,7 +197,7 @@ export async function mountActiveGoogleMap(container, {
           const routePath = new maps.Polyline({
             path: waypoints.length > 0 ? waypoints : [origin, driverPos, destination],
             geodesic: true,
-            strokeColor: '#3b82f6',
+            strokeColor: ROUTE,
             strokeOpacity: 0.9,
             strokeWeight: 4,
             map: map
@@ -226,10 +227,9 @@ export async function mountInteractivePinDropper(container, {
   container.style.position = 'relative';
   container.style.width = '100%';
   container.style.height = '210px';
-  container.style.borderRadius = '12px';
+  container.style.borderRadius = 'var(--radius-md)';
   container.style.overflow = 'hidden';
-  container.style.background = '#0f172a';
-  container.style.border = '1.5px solid var(--clr-border)';
+  container.style.background = 'var(--clr-surface)';
 
   const maps = await loadGoogleMapsApi();
 
@@ -250,37 +250,15 @@ export async function mountInteractivePinDropper(container, {
         gestureHandling: 'greedy'
       });
 
-      // Fixed center crosshair pin overlay
-      const pill = document.createElement('div');
-      pill.style.cssText = 'position: absolute; top: 10px; left: 10px; z-index: 15; background: rgba(15,23,42,0.85); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.15); border-radius: 99px; padding: 4px 10px; font-size: 11px; font-weight: 700; color: white; display: flex; align-items: center; gap: 6px;';
-      pill.innerHTML = '<span>🎯 Drag the map to pinpoint your exact gate</span>';
-      container.appendChild(pill);
-      
       const centerPin = document.createElement('div');
-      centerPin.innerHTML = `
-        <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); pointer-events: none; display: flex; flex-direction: column; align-items: center; z-index: 10;">
-          <div style="background: #ef4444; color: white; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(239,68,68,0.8); border: 2px solid white;">
-            <span style="transform: rotate(45deg); font-size: 16px;">📍</span>
-          </div>
-          <div style="width: 10px; height: 4px; background: rgba(0,0,0,0.5); border-radius: 50%; margin-top: 4px; filter: blur(1px);"></div>
-        </div>
-      `;
+      centerPin.className = 'map-centre-pin';
+      centerPin.innerHTML = icon('map-pin-fill');
       container.appendChild(centerPin);
-
-      // Coordinates Bar
-      const coordsBar = document.createElement('div');
-      coordsBar.style.cssText = 'position: absolute; bottom: 8px; left: 10px; right: 10px; z-index: 15; background: rgba(15,23,42,0.9); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 12px; font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; align-items: center;';
-      coordsBar.innerHTML = `
-        <span id="gmaps-coords-text">Lat: ${initialPos.lat.toFixed(4)}, Lng: ${initialPos.lng.toFixed(4)}</span>
-        <span style="color: #10b981; font-weight: bold;">✓ Precise Doorstep GPS</span>
-      `;
-      container.appendChild(coordsBar);
 
       const updateCoords = () => {
         const center = map.getCenter();
         const lat = center.lat();
         const lng = center.lng();
-        container.querySelector('#gmaps-coords-text').textContent = `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
         if (onPinChange) {
           onPinChange({ lat, lng });
         }
@@ -317,7 +295,7 @@ export async function loadLeafletFallback() {
 
 async function renderHighTechRadarView(container, data) {
   const { origin, destination, driverPos, speed, heading, distanceRemaining, waypoints } = data;
-  container.innerHTML = '<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#1e293b; color:white;">Loading Map...</div>';
+  container.innerHTML = mapMessage('Loading the map');
   
   try {
     const L = await loadLeafletFallback();
@@ -330,18 +308,13 @@ async function renderHighTechRadarView(container, data) {
     const map = L.map(mapDiv, { zoomControl: false, attributionControl: false }).setView([driverPos.lat, driverPos.lng], 16);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
 
-    const createIcon = (emoji, color) => L.divIcon({
-      html: `<div style="background: ${color}; color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 0 14px ${color}; border: 2px solid white;">${emoji}</div>`,
-      className: '', iconSize: [30, 30], iconAnchor: [15, 15]
+    const markerIcon = (iconName, colour, size = 32) => L.divIcon({
+      html: markerHtml(iconName, colour, size), className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2]
     });
+    const driverIcon = markerIcon('moped-fill', PIN.rider, 42);
 
-    const driverIcon = L.divIcon({
-      html: `<div style="position: relative; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #1d4ed8); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(37,99,235,0.9); border: 2.5px solid white; transform: rotate(${heading}deg);"><span style="font-size: 20px;">🛵</span></div>`,
-      className: '', iconSize: [42, 42], iconAnchor: [21, 21]
-    });
-
-    L.marker([origin.lat, origin.lng], { icon: createIcon('🍳', '#ef4444') }).addTo(map);
-    L.marker([destination.lat, destination.lng], { icon: createIcon('🏠', '#10b981') }).addTo(map);
+    L.marker([origin.lat, origin.lng], { icon: markerIcon('storefront', PIN.restaurant) }).addTo(map);
+    L.marker([destination.lat, destination.lng], { icon: markerIcon('house-fill', PIN.home) }).addTo(map);
     const driverMarker = L.marker([driverPos.lat, driverPos.lng], { icon: driverIcon }).addTo(map);
 
     try {
@@ -351,14 +324,14 @@ async function renderHighTechRadarView(container, data) {
       if (osrmData.routes && osrmData.routes.length > 0) {
         const coords = osrmData.routes[0].geometry.coordinates;
         const osrmLatLngs = coords.map(c => [c[1], c[0]]); // convert [lng, lat] to [lat, lng]
-        L.polyline(osrmLatLngs, { color: '#3b82f6', weight: 5 }).addTo(map);
+        L.polyline(osrmLatLngs, { color: ROUTE, weight: 5 }).addTo(map);
       } else {
         throw new Error('No OSRM route found');
       }
     } catch (routeErr) {
       console.warn('Fallback to straight line routing:', routeErr);
       const routeLatLngs = waypoints && waypoints.length > 0 ? waypoints.map(wp => [wp.lat, wp.lng]) : [[origin.lat, origin.lng], [driverPos.lat, driverPos.lng], [destination.lat, destination.lng]];
-      L.polyline(routeLatLngs, { color: '#3b82f6', weight: 4, dashArray: '8, 6' }).addTo(map);
+      L.polyline(routeLatLngs, { color: ROUTE, weight: 4, dashArray: '8, 6' }).addTo(map);
     }
     
     map.fitBounds(L.latLngBounds([ [origin.lat, origin.lng], [destination.lat, destination.lng] ]), { padding: [30, 30] });
@@ -368,12 +341,12 @@ async function renderHighTechRadarView(container, data) {
     window._activeLeafletMap = map;
 
   } catch (err) {
-    container.innerHTML = '<div style="color:white; padding: 20px;">Map could not be loaded.</div>';
+    container.innerHTML = mapMessage('The map didn’t load. The details below still update.');
   }
 }
 
 async function renderFallbackPinDropper(container, initialPos, onPinChange) {
-  container.innerHTML = '<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#1e293b; color:white;">Loading Satellite Map...</div>';
+  container.innerHTML = mapMessage('Loading the map');
   
   try {
     const L = await loadLeafletFallback();
@@ -388,8 +361,8 @@ async function renderFallbackPinDropper(container, initialPos, onPinChange) {
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
 
     const crosshair = document.createElement('div');
-    crosshair.style.cssText = 'position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); pointer-events: none; display: flex; flex-direction: column; align-items: center; z-index: 1000;';
-    crosshair.innerHTML = `<div style="background: #ef4444; color: white; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(239,68,68,0.8); border: 2px solid white;"><span style="transform: rotate(45deg); font-size: 16px;">📍</span></div>`;
+    crosshair.className = 'map-centre-pin';
+    crosshair.innerHTML = icon('map-pin-fill');
     container.appendChild(crosshair);
 
     const updateCoords = () => {
@@ -403,7 +376,7 @@ async function renderFallbackPinDropper(container, initialPos, onPinChange) {
     // Allow external panning
     window._activeLeafletPinDropperMap = map;
   } catch (e) {
-    container.innerHTML = '<div style="color:white; padding: 20px;">Failed to load map fallback.</div>';
+    container.innerHTML = mapMessage('The map didn’t load. Search for your area above instead.');
   }
 }
 

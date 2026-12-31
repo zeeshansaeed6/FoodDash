@@ -1,6 +1,8 @@
 // ============================================================
-// Footer Component
+// Footer
 // ============================================================
+import { openOrderHistoryModal } from './OrderHistoryModal.js';
+import { openLocationModal } from './LocationModal.js';
 
 export function renderFooter() {
   const footer = document.createElement('footer');
@@ -8,58 +10,22 @@ export function renderFooter() {
   footer.id = 'main-footer';
 
   footer.innerHTML = `
-    <div class="container">
-      <div class="footer__grid">
-        <div class="footer__brand">
-          <div class="footer__logo">
-            <img src="/logo.jpg" alt="FoodDash Logo" style="height: 32px; width: auto; border-radius: 4px; margin-right: 8px;">
-            <span class="footer__logo-text">FoodDash</span>
-          </div>
-          <p class="footer__desc">
-            Discover the best food & drinks in your city. Order from top restaurants with lightning-fast delivery and exclusive offers.
-          </p>
-          <div class="footer__socials">
-            <a href="#" class="footer__social-link" aria-label="Instagram">📸</a>
-            <a href="#" class="footer__social-link" aria-label="Twitter">🐦</a>
-            <a href="#" class="footer__social-link" aria-label="Facebook">📘</a>
-            <a href="#" class="footer__social-link" aria-label="YouTube">🎬</a>
-          </div>
-        </div>
-
-        <div>
-          <h4 class="footer__col-title">Company</h4>
-          <a href="#" class="footer__link">About Us</a>
-          <a href="#" class="footer__link">Careers</a>
-          <a href="#" class="footer__link">Blog</a>
-          <a href="#" class="footer__link">Press</a>
-          <a href="#" class="footer__link">Contact</a>
-        </div>
-
-        <div>
-          <h4 class="footer__col-title">For You</h4>
-          <a href="#" class="footer__link">FoodDash Pro</a>
-          <a href="#" class="footer__link">Gift Cards</a>
-        </div>
-
-        <div>
-          <h4 class="footer__col-title">Support</h4>
-          <a href="#" class="footer__link">Help Center</a>
-          <a href="#" class="footer__link">Safety</a>
-          <a href="#" class="footer__link">FAQ</a>
-          <a href="#" class="footer__link">Accessibility</a>
-        </div>
+    <div class="container footer__grid">
+      <div>
+        <span class="wordmark">fooddash</span>
+        <p>Food from the kitchens around you, brought to your door or served at a table you booked.</p>
       </div>
-
-      <div class="footer__bottom">
-        <p class="footer__copyright">© 2026 FoodDash. All rights reserved. Made with ❤️ in India.</p>
-        <div class="footer__bottom-links">
-          <a href="#">Privacy Policy</a>
-          <a href="#">Terms of Service</a>
-          <a href="#">Cookie Policy</a>
-        </div>
-      </div>
+      <nav aria-label="Footer">
+        <button id="footer-orders">Your orders</button>
+        <button id="footer-city">Change city</button>
+        <a href="#partner">Run a restaurant</a>
+        <a href="#rider">Deliver with us</a>
+      </nav>
     </div>
   `;
+
+  footer.querySelector('#footer-orders').addEventListener('click', openOrderHistoryModal);
+  footer.querySelector('#footer-city').addEventListener('click', openLocationModal);
 
   return footer;
 }

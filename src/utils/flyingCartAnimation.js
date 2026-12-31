@@ -1,200 +1,63 @@
 import { esc } from './escapeHtml.js';
 import { playSwooshSound } from './soundEffects.js';
+import { icon } from './icons.js';
 
-export function flyItemToCart(sourceElementOrEvent, imageSrcOrIcon) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  
-  playSwooshSound();
-  let startX = 0;
-  let startY = 0;
+const FLIGHT_MS = 650;
+const SIZE = 72;
 
-  if (sourceElementOrEvent instanceof Event) {
-    startX = sourceElementOrEvent.clientX;
-    startY = sourceElementOrEvent.clientY;
-  } else if (sourceElementOrEvent && sourceElementOrEvent.getBoundingClientRect) {
-    const rect = sourceElementOrEvent.getBoundingClientRect();
-    startX = rect.left + rect.width / 2;
-    startY = rect.top + rect.height / 2;
-  } else {
-    startX = window.innerWidth / 2;
-    startY = window.innerHeight / 2;
-  }
+// Arcs a small disc from one point to another
+function fly(html, from, to, delay = 0) {
+  const disc = document.createElement('div');
+  disc.className = 'flying-disc';
+  disc.innerHTML = html;
+  disc.style.cssText = `left: ${from.x - SIZE / 2}px; top: ${from.y - SIZE / 2}px; width: ${SIZE}px; height: ${SIZE}px;`;
+  document.body.appendChild(disc);
 
-  const cartBtn = document.getElementById('nav-cart-btn') || document.querySelector('.navbar__cart-btn');
-  let targetX = window.innerWidth - 60;
-  let targetY = 30;
-
-  if (cartBtn) {
-    const cartRect = cartBtn.getBoundingClientRect();
-    targetX = cartRect.left + cartRect.width / 2;
-    targetY = cartRect.top + cartRect.height / 2;
-  }
-
-  // To create a realistic parabolic arc, we use two nested elements.
-  // The outer container handles the horizontal (X) linear movement.
-  const flyerContainer = document.createElement('div');
-  flyerContainer.className = 'flying-cart-container';
-  flyerContainer.style.cssText = `
-    position: fixed;
-    left: ${startX - 35}px;
-    top: ${startY - 35}px;
-    width: 70px;
-    height: 70px;
-    z-index: 100000;
-    pointer-events: none;
-    transition: transform 0.75s cubic-bezier(0.2, 0.0, 0.8, 1.0); /* Ease-in-out X */
-  `;
-
-  // The inner element handles the vertical (Y) gravity movement, scale, and spin.
-  const flyer = document.createElement('div');
-  flyer.className = 'flying-cart-item';
-  
-  const isImage = typeof imageSrcOrIcon === 'string' && (imageSrcOrIcon.startsWith('/') || imageSrcOrIcon.startsWith('http') || imageSrcOrIcon.startsWith('data:'));
-  
-  if (isImage) {
-    flyer.innerHTML = `<img src="${esc(imageSrcOrIcon)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" />`;
-  } else {
-    flyer.innerHTML = `<div style="font-size: 32px; display: flex; align-items: center; justify-content: center; height: 100%;">${esc(imageSrcOrIcon || '🍔')}</div>`;
-  }
-
-  flyer.style.cssText = `
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: var(--clr-surface, #ffffff);
-    border: 3px solid var(--clr-primary, #ff6b00);
-    box-shadow: 0 15px 30px rgba(0,0,0,0.4), 0 0 20px rgba(255, 107, 0, 0.6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    /* Y-axis uses an overshoot bezier (1.3) to make it arc upwards before falling into the cart */
-    transition: transform 0.75s cubic-bezier(0.1, 0.9, 0.3, 1.3), opacity 0.5s ease-in 0.25s;
-    transform: scale(0.5) rotate(0deg);
-  `;
-
-  flyerContainer.appendChild(flyer);
-  document.body.appendChild(flyerContainer);
-
-  const deltaX = targetX - startX;
-  const deltaY = targetY - startY;
-
-  // Small delay to allow the DOM to paint the initial state
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      // Outer container moves horizontally
-      flyerContainer.style.transform = `translateX(${deltaX}px)`;
-      
-      // Inner flyer arcs vertically (overshoots and drops), spins rapidly, and shrinks
-      flyer.style.transform = `translateY(${deltaY}px) scale(0.15) rotate(1080deg)`;
-      flyer.style.opacity = '0.4';
-    });
-  });
-
-  // Cleanup & Cart Impact Animation
-  setTimeout(() => {
-    flyerContainer.remove();
-    if (cartBtn) {
-      // Realistic cart "catch" bounce
-      cartBtn.style.transition = 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)';
-      cartBtn.style.transform = 'scale(1.35) translateY(4px) rotate(-12deg)';
-      cartBtn.style.boxShadow = '0 0 30px var(--clr-primary, #fc4a1a)';
-      
-      setTimeout(() => {
-        cartBtn.style.transition = 'transform 0.4s cubic-bezier(0.5, 1.5, 0.4, 1)';
-        cartBtn.style.transform = 'scale(1) translateY(0) rotate(0deg)';
-        cartBtn.style.boxShadow = '';
-      }, 150);
-    }
-  }, 750);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const flight = disc.animate([
+    { transform: 'none' },
+    { transform: `translate(${dx * 0.45}px, ${dy * 0.7 - 90}px) scale(0.75)`, offset: 0.5 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0.6 }
+  ], { duration: FLIGHT_MS, delay, easing: 'ease-in-out' });
+  flight.onfinish = () => disc.remove();
+  return flight.finished;
 }
 
-export function flyCoinsToDriver(sourceElementOrEvent) {
+const centre = (el) => {
+  const rect = el.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+};
+const isVisible = (el) => el && el.getClientRects().length > 0;
+const screenCentre = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+const wantsLessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function startPoint(source) {
+  if (source instanceof Event && source.clientX) return { x: source.clientX, y: source.clientY };
+  if (source instanceof Element) return centre(source);
+  return screenCentre();
+}
+
+export function flyItemToCart(source, imageSrcOrIcon) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  
+
   playSwooshSound();
-  let startX = window.innerWidth / 2;
-  let startY = window.innerHeight / 2;
+  const cart = [...document.querySelectorAll('#nav-cart-btn, #mob-nav-cart')].find(isVisible);
+  if (!cart || wantsLessMotion()) return;
 
-  if (sourceElementOrEvent instanceof Event) {
-    startX = sourceElementOrEvent.clientX;
-    startY = sourceElementOrEvent.clientY;
-  } else if (sourceElementOrEvent && sourceElementOrEvent.getBoundingClientRect) {
-    const rect = sourceElementOrEvent.getBoundingClientRect();
-    startX = rect.left + rect.width / 2;
-    startY = rect.top + rect.height / 2;
-  }
+  const isImage = /^(\/|https?:|data:)/.test(imageSrcOrIcon);
+  // Anything that is not a picture is one of our own icons
+  const html = isImage ? `<img src="${esc(imageSrcOrIcon)}" alt="" />` : icon('bowl');
+  fly(html, startPoint(source), centre(cart)).then(() => {
+    cart.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+  });
+}
 
-  // Target the earnings value element or top right corner
-  const earningsBtn = document.getElementById('rider-earnings-val');
-  let targetX = window.innerWidth - 100;
-  let targetY = 100;
+export function flyCoinsToDriver(source) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  if (earningsBtn) {
-    const rect = earningsBtn.getBoundingClientRect();
-    targetX = rect.left + rect.width / 2;
-    targetY = rect.top + rect.height / 2;
-  }
-
-  // Create 6 coins for a burst effect
-  for (let i = 0; i < 6; i++) {
-    setTimeout(() => {
-      const container = document.createElement('div');
-      container.style.cssText = `
-        position: fixed;
-        left: ${startX - 20}px;
-        top: ${startY - 20}px;
-        width: 40px;
-        height: 40px;
-        z-index: 100000;
-        pointer-events: none;
-        transition: transform 0.8s cubic-bezier(0.2, 0.0, 0.8, 1.0);
-      `;
-
-      const coin = document.createElement('div');
-      coin.innerHTML = '🪙';
-      coin.style.cssText = `
-        font-size: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
-        transition: transform 0.8s cubic-bezier(0.1, 0.9, 0.3, 1.3), opacity 0.6s ease-in 0.2s;
-        transform: scale(0.5) rotate(0deg);
-        filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.8));
-      `;
-
-      container.appendChild(coin);
-      document.body.appendChild(container);
-
-      // Randomize target slightly for a spread effect
-      const endX = targetX + (Math.random() * 60 - 30);
-      const endY = targetY + (Math.random() * 60 - 30);
-      const deltaX = endX - startX;
-      const deltaY = endY - startY;
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          container.style.transform = `translateX(${deltaX}px)`;
-          coin.style.transform = `translateY(${deltaY}px) scale(0.8) rotate(${1080 + Math.random() * 360}deg)`;
-          coin.style.opacity = '0';
-        });
-      });
-
-      setTimeout(() => {
-        container.remove();
-        if (i === 5 && earningsBtn) {
-          earningsBtn.style.transition = 'transform 0.15s ease';
-          earningsBtn.style.transform = 'scale(1.4)';
-          earningsBtn.style.color = '#facc15';
-          setTimeout(() => {
-            earningsBtn.style.transition = 'all 0.4s ease';
-            earningsBtn.style.transform = 'scale(1)';
-            earningsBtn.style.color = '#4ade80';
-          }, 200);
-        }
-      }, 800);
-    }, i * 80); // Stagger coins
-  }
+  playSwooshSound();
+  const earnings = document.getElementById('rider-earnings-val');
+  if (!earnings || wantsLessMotion()) return;
+  for (let i = 0; i < 3; i++) fly(icon('coin'), startPoint(source), centre(earnings), i * 90);
 }

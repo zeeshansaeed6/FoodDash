@@ -119,3 +119,23 @@ export function getRestaurantCoverImage(name = '', cuisines = []) {
 
   return 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80';
 }
+
+// Photos that ship with the app, used when a remote photo cannot load
+const LOCAL_PHOTOS = [
+  ['biryani', /biryani|mandi|pulao|rice|haleem|hyderabadi|bawarchi|paradise|arabian/],
+  ['pizza', /pizza|italian|margherita|pepperoni/],
+  ['burger', /burger|fries|sandwich|smash|american/],
+  ['momos', /momo|dim sum|dumpling|bao/],
+  ['chinese', /chinese|noodle|ramen|wok|asian|pasta|manchurian|sushi|dragon|thai/],
+  ['south-indian', /dosa|idli|vada|sambar|south indian|upma|coffee|chai|tea|chutney|udupi/],
+  ['desserts', /dessert|cake|sweet|ice cream|waffle|brownie|chocolate|jamun|kheer|bakery|biscuit|shake|kulfi|donut/],
+  ['healthy', /healthy|salad|bowl|quinoa|keto|juice|smoothie|green/],
+  ['street-food', /chaat|puri|bhel|street|pav|samosa|roll|taco|shawarma|wrap/],
+  ['north-indian', /curry|paneer|chicken|mutton|dal|naan|roti|kebab|tikka|tandoor|north indian|mughlai|spice/]
+];
+
+export function getLocalFoodPhoto(text = '') {
+  const words = text.toLowerCase();
+  const match = LOCAL_PHOTOS.find(([, pattern]) => pattern.test(words));
+  return `/images/food/${match ? match[0] : 'spread'}.webp`;
+}

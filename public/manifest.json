@@ -1,11 +1,11 @@
 {
-  "name": "FoodDash - Premium Food Delivery",
+  "name": "FoodDash",
   "short_name": "FoodDash",
-  "description": "Lightning fast food delivery from 500+ top-rated restaurants.",
+  "description": "Order food from restaurants near you.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
+  "background_color": "#ffc526",
+  "theme_color": "#ffc526",
   "orientation": "portrait",
   "icons": [
     {

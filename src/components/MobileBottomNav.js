@@ -1,94 +1,55 @@
 // ============================================================
-// FoodDash — Mobile Phone App Bottom Navigation Bar
+// Tab bar for phones
 // ============================================================
 import { getCartCount, onCartChange } from './CartState.js';
+import { openOrderHistoryModal } from './OrderHistoryModal.js';
+import { icon } from '../utils/icons.js';
 
 export function createMobileBottomNav(onNavigate, onToggleCart) {
   const nav = document.createElement('nav');
   nav.className = 'mobile-bottom-nav';
   nav.id = 'mobile-bottom-nav';
-  nav.setAttribute('aria-label', 'Mobile Bottom Navigation');
+  nav.setAttribute('aria-label', 'Main');
 
   nav.innerHTML = `
-    <button class="mobile-nav-item active" data-route="home" id="mob-nav-home">
-      <span class="nav-icon">🛍️</span>
-      <span>Home</span>
-    </button>
-    <button class="mobile-nav-item" data-route="search" id="mob-nav-search">
-      <span class="nav-icon">🔍</span>
-      <span>Search</span>
-    </button>
-    <button class="mobile-nav-item" data-route="cart" id="mob-nav-cart" style="position: relative;">
-      <span class="nav-icon">🛒</span>
-      <span>Cart</span>
+    <button class="mobile-nav-item active" data-route="home" id="mob-nav-home">${icon('house')}${icon('house-fill')}<span>Home</span></button>
+    <button class="mobile-nav-item" data-route="search" id="mob-nav-search">${icon('search')}<span>Search</span></button>
+    <button class="mobile-nav-item" data-route="cart" id="mob-nav-cart">
+      ${icon('basket')}<span>Cart</span>
       <span class="mobile-nav-badge" id="mob-cart-badge" style="display: none;">0</span>
     </button>
-    <button class="mobile-nav-item" data-route="profile" id="mob-nav-profile">
-      <span class="nav-icon">👤</span>
-      <span>Account</span>
-    </button>
+    <button class="mobile-nav-item" data-route="orders" id="mob-nav-orders">${icon('receipt')}<span>Orders</span></button>
+    <button class="mobile-nav-item" data-route="profile" id="mob-nav-profile">${icon('user')}${icon('user-fill')}<span>Account</span></button>
   `;
 
-  // Bind Buttons
-  nav.querySelector('#mob-nav-home')?.addEventListener('click', () => {
-    onNavigate('home');
-    updateActive('home');
-  });
+  nav.querySelector('#mob-nav-home').addEventListener('click', () => onNavigate('home'));
+  nav.querySelector('#mob-nav-search').addEventListener('click', () => document.getElementById('nav-search-input')?.focus());
+  nav.querySelector('#mob-nav-cart').addEventListener('click', onToggleCart);
+  nav.querySelector('#mob-nav-orders').addEventListener('click', openOrderHistoryModal);
+  nav.querySelector('#mob-nav-profile').addEventListener('click', () => onNavigate('profile'));
 
-  nav.querySelector('#mob-nav-search')?.addEventListener('click', () => {
-    const searchInput = document.getElementById('nav-search-input');
-    if (searchInput) {
-      searchInput.focus();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      onNavigate('search', '');
-    }
-    updateActive('search');
-  });
+  function updateBadge() {
+    const count = getCartCount();
+    const badge = nav.querySelector('#mob-cart-badge');
+    badge.textContent = count;
+    badge.style.display = count > 0 ? '' : 'none';
+  }
 
-  nav.querySelector('#mob-nav-cart')?.addEventListener('click', () => {
-    onToggleCart();
-  });
-
-  nav.querySelector('#mob-nav-profile')?.addEventListener('click', () => {
-    onNavigate('profile');
-    updateActive('profile');
-  });
-
-  function updateActive(route) {
+  function updateActive() {
+    const hash = window.location.hash.slice(1).toLowerCase();
+    const route = /^(profile|account|settings)/.test(hash) ? 'profile'
+      : hash.startsWith('search') ? 'search'
+      : /^(merchant|partner|driver|rider|delivery|restaurant-portal)/.test(hash) ? ''
+      : 'home';
     nav.querySelectorAll('.mobile-nav-item').forEach(item => {
       item.classList.toggle('active', item.dataset.route === route);
     });
   }
 
-  // Update Cart Badge
-  function updateBadge() {
-    const count = getCartCount();
-    const badge = nav.querySelector('#mob-cart-badge');
-    if (badge) {
-      badge.textContent = count;
-      badge.style.display = count > 0 ? 'flex' : 'none';
-    }
-  }
-
   onCartChange(updateBadge);
+  window.addEventListener('hashchange', updateActive);
   updateBadge();
-
-  // Listen to hash changes to sync active bottom tab
-  window.addEventListener('hashchange', () => {
-    const hash = window.location.hash.slice(1).toLowerCase();
-    if (hash.startsWith('merchant') || hash.startsWith('partner')) {
-      updateActive('merchant');
-    } else if (hash.startsWith('driver') || hash.startsWith('rider')) {
-      updateActive('driver');
-    } else if (hash.startsWith('profile') || hash.startsWith('account')) {
-      updateActive('profile');
-    } else if (hash.startsWith('search')) {
-      updateActive('search');
-    } else {
-      updateActive('home');
-    }
-  });
+  updateActive();
 
   return nav;
 }

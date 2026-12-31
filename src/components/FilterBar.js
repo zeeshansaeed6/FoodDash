@@ -1,32 +1,38 @@
 // ============================================================
-// Filter Bar Component (Comprehensive & Modern)
+// Filters and sorting for the restaurant list
 // ============================================================
+import { icon } from '../utils/icons.js';
 
 const filters = [
-  { id: 'rating45', label: '⭐ Rating 4.5+' },
-  { id: 'rating4', label: '⭐ 4.0+' },
-  { id: 'fast20', label: '⚡ Ultra Fast (<20m)' },
-  { id: 'fast', label: '🛵 Under 30m' },
-  { id: 'offers', label: '🏷️ Great Offers' },
-  { id: 'megaDiscount', label: '🔥 30%+ OFF' },
-  { id: 'freeDelivery', label: '🚴 Free Delivery' },
-  { id: 'favs', label: '❤️ Favorites' },
-  { id: 'under200', label: '💰 Under ₹200' },
-  { id: 'under300', label: '₹300 for Two' },
-  { id: 'under500', label: '₹300–₹500' },
-  { id: 'premium', label: '👑 Fine Dining' },
-  { id: 'newPlaces', label: '✨ New Arrivals' },
+  { id: 'rating4', label: 'Rated 4.0+' },
+  { id: 'fast', label: 'Under 30 min' },
+  { id: 'offers', label: 'Has an offer' },
+  { id: 'freeDelivery', label: 'Free delivery' },
+  { id: 'favs', label: 'Favourites' },
+];
+
+const moreFilters = [
+  { id: 'rating45', label: 'Rated 4.5+' },
+  { id: 'fast20', label: 'Under 20 min' },
+  { id: 'megaDiscount', label: '30% off or more' },
+  { id: 'under200', label: 'Under ₹250 for two' },
+  { id: 'under300', label: 'Under ₹300 for two' },
+  { id: 'under500', label: '₹300 to ₹500 for two' },
+  { id: 'premium', label: 'Fine dining' },
+  { id: 'newPlaces', label: 'New here' },
 ];
 
 const sortOptions = [
-  { value: 'relevance', label: '✨ Relevance' },
-  { value: 'rating', label: '⭐ Rating: High to Low' },
-  { value: 'delivery', label: '⚡ Delivery: Fastest' },
-  { value: 'costLow', label: '💵 Cost: Low to High' },
-  { value: 'costHigh', label: '💎 Cost: High to Low' },
-  { value: 'discount', label: '🏷️ Discount: High to Low' },
-  { value: 'popularity', label: '🔥 Popularity (Reviews)' },
+  { value: 'relevance', label: 'Best match' },
+  { value: 'rating', label: 'Highest rated' },
+  { value: 'delivery', label: 'Fastest' },
+  { value: 'costLow', label: 'Price, low to high' },
+  { value: 'costHigh', label: 'Price, high to low' },
+  { value: 'discount', label: 'Offers first' },
+  { value: 'popularity', label: 'Most reviewed' },
 ];
+
+const chip = ({ id, label }) => `<button class="filter-chip" data-filter="${id}" id="filter-${id}" aria-pressed="false">${label}</button>`;
 
 export function renderFilterBar(onFilterChange) {
   const bar = document.createElement('div');
@@ -37,67 +43,48 @@ export function renderFilterBar(onFilterChange) {
   let currentSort = 'relevance';
   let dietPreference = 'all'; // 'all' | 'veg' | 'nonveg'
 
-  const dietToggleHtml = `
-    <div class="dietary-segmented-control" style="display: inline-flex; align-items: center; background: rgba(255,255,255,0.06); border: 1px solid var(--clr-border); border-radius: 24px; padding: 3px; gap: 2px;">
-      <button class="diet-btn active" data-diet="all" style="background: transparent; border: none; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--clr-text); cursor: pointer; transition: all 0.2s;">All</button>
-      <button class="diet-btn" data-diet="veg" style="background: transparent; border: none; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--clr-text-secondary); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 4px;">
-        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#00e676;"></span> Veg
-      </button>
-      <button class="diet-btn" data-diet="nonveg" style="background: transparent; border: none; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--clr-text-secondary); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 4px;">
-        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#ff5252;"></span> Non-Veg
-      </button>
+  bar.innerHTML = `
+    <div class="diet-switch" role="group" aria-label="Diet">
+      <button class="diet-btn active" data-diet="all">All</button>
+      <button class="diet-btn" data-diet="veg"><span class="veg-indicator"></span> Veg</button>
+      <button class="diet-btn" data-diet="nonveg"><span class="veg-indicator nonveg"></span> Non-veg</button>
     </div>
-  `;
-
-  const chips = filters.map(f => `
-    <button class="filter-chip" data-filter="${f.id}" id="filter-${f.id}">
-      ${f.label}
-    </button>
-  `).join('');
-
-  const sortSelect = `
-    <div class="filter-bar__sort">
-      <select id="sort-select" aria-label="Sort restaurants">
+    ${filters.map(chip).join('')}
+    <button class="filter-chip" id="more-filters-btn" aria-expanded="false" aria-controls="more-filters">${icon('sliders-horizontal')} <span>More filters</span></button>
+    <div class="filter-bar__more" id="more-filters" hidden>${moreFilters.map(chip).join('')}</div>
+    <label class="filter-bar__sort">
+      Sort by
+      <select id="sort-select">
         ${sortOptions.map(s => `<option value="${s.value}">${s.label}</option>`).join('')}
       </select>
-    </div>
+    </label>
   `;
 
-  bar.innerHTML = dietToggleHtml + chips + sortSelect;
-
-  // Dietary button switch
   const dietButtons = bar.querySelectorAll('.diet-btn');
-  dietButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      dietButtons.forEach(b => {
-        b.classList.remove('active');
-        b.style.background = 'transparent';
-        b.style.color = 'var(--clr-text-secondary)';
-      });
-      btn.classList.add('active');
-      btn.style.background = 'var(--clr-primary, #ff385c)';
-      btn.style.color = '#fff';
-      dietPreference = btn.dataset.diet;
-      triggerChange();
-    });
+  dietButtons.forEach(btn => btn.addEventListener('click', () => {
+    dietButtons.forEach(b => b.classList.toggle('active', b === btn));
+    dietPreference = btn.dataset.diet;
+    triggerChange();
+  }));
+
+  bar.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.filter;
+    const isOn = !activeFilters.has(id);
+    if (isOn) activeFilters.add(id);
+    else activeFilters.delete(id);
+    btn.classList.toggle('active', isOn);
+    btn.setAttribute('aria-pressed', isOn);
+    triggerChange();
+  }));
+
+  const moreBtn = bar.querySelector('#more-filters-btn');
+  moreBtn.addEventListener('click', () => {
+    const more = bar.querySelector('#more-filters');
+    more.hidden = !more.hidden;
+    moreBtn.setAttribute('aria-expanded', !more.hidden);
+    moreBtn.querySelector('span').textContent = more.hidden ? 'More filters' : 'Fewer filters';
   });
 
-  // Chip click
-  bar.querySelectorAll('.filter-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const fId = chip.dataset.filter;
-      if (activeFilters.has(fId)) {
-        activeFilters.delete(fId);
-        chip.classList.remove('active');
-      } else {
-        activeFilters.add(fId);
-        chip.classList.add('active');
-      }
-      triggerChange();
-    });
-  });
-
-  // Sort change
   bar.querySelector('#sort-select').addEventListener('change', (e) => {
     currentSort = e.target.value;
     triggerChange();
@@ -218,4 +205,3 @@ export function applyFiltersAndSort(restaurants, { filters: activeFilters = [], 
 
   return result;
 }
-
