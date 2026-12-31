@@ -130,7 +130,7 @@ describe('Access control', () => {
 
   const placeOrder = async () => (await call('post', '/api/orders', customer.token, {
     restaurantId: restaurant.id, restaurantName: restaurant.name, deliveryAddress: 'Secret Street 1',
-    items: [{ name: 'Dish', price: 100, qty: 1 }], grandTotal: 100
+    items: [{ id: restaurant.menu.Recommended[0].id, qty: 1 }], grandTotal: 299 + 15 + 6
   })).body.order;
   const act = (order, action, token) => call('put', `/api/orders/${order.id}/delivery-action`, token, { action });
 

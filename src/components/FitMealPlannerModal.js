@@ -4,6 +4,7 @@
 import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { FITMEAL_PLANS, FITMEAL_KITCHEN, fitMealItem } from '../../shared/specialItems.js';
 import { getFoodImage } from '../utils/foodImages.js';
 
 let modalOverlayEl = null;
@@ -15,39 +16,6 @@ const GOALS = [
   { id: 'endurance', name: 'Athletic Endurance', icon: '⚡', calMul: 1.10, pRatio: 0.25, cRatio: 0.55, fRatio: 0.20, desc: 'Complex carbohydrate powerhouse for stamina & runners' },
   { id: 'balanced', name: 'Balanced Wellness', icon: '🥗', calMul: 1.00, pRatio: 0.30, cRatio: 0.45, fRatio: 0.25, desc: 'Clean wholesome nutrition for longevity and energy' }
 ];
-
-const MEAL_DATABASE = {
-  muscle: [
-    { meal: 'Breakfast (8:30 AM)', name: 'Egg White & Oats Power Bowl with Peanut Butter', rest: 'Protein Co. Cafe', calories: 480, protein: 36, carbs: 52, fats: 14, price: 199, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Lunch (1:30 PM)', name: 'Grilled Herb Chicken Breast with Brown Rice & Broccoli', rest: 'FitFuel Gourmet', calories: 650, protein: 55, carbs: 62, fats: 16, price: 299, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Pre-Workout Snack (5:00 PM)', name: 'Whey Protein Greek Yogurt Parfait with Berries', rest: 'The Healthy Bowl', calories: 280, protein: 28, carbs: 26, fats: 6, price: 149, image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Dinner (8:30 PM)', name: 'Paneer / Tofu Tikka Quinoa Power Bowl', rest: 'Green Detox Kitchen', calories: 520, protein: 38, carbs: 48, fats: 16, price: 269, image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80' }
-  ],
-  fatloss: [
-    { meal: 'Breakfast (8:30 AM)', name: 'Avocado & Boiled Egg Protein Mash on Sourdough', rest: 'FitFuel Gourmet', calories: 340, protein: 24, carbs: 28, fats: 12, price: 189, image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Lunch (1:30 PM)', name: 'Smoky Tandoori Chicken Tikka with Garden Greens', rest: 'Protein Co. Cafe', calories: 420, protein: 46, carbs: 18, fats: 14, price: 279, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Snack (5:00 PM)', name: 'Cold Pressed Green Celery & Apple Detox Juice', rest: 'Green Detox Kitchen', calories: 110, protein: 3, carbs: 22, fats: 1, price: 129, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Dinner (8:30 PM)', name: 'Zucchini Noodle Bowl with Grilled Lemon Tofu', rest: 'The Healthy Bowl', calories: 360, protein: 28, carbs: 24, fats: 12, price: 239, image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80' }
-  ],
-  keto: [
-    { meal: 'Breakfast (8:30 AM)', name: 'Double Cheese & Butter Scrambled Eggs with Sausage', rest: 'FitFuel Gourmet', calories: 460, protein: 32, carbs: 4, fats: 34, price: 219, image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Lunch (1:30 PM)', name: 'Grilled Salmon / Paneer Caesar Bowl with Parmesan', rest: 'The Healthy Bowl', calories: 580, protein: 42, carbs: 8, fats: 42, price: 349, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Snack (5:00 PM)', name: 'Roasted Almond & Sea Salt Keto Fat Bomb Bowl', rest: 'Protein Co. Cafe', calories: 220, protein: 8, carbs: 5, fats: 19, price: 139, image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Dinner (8:30 PM)', name: 'Creamy Garlic Butter Herb Chicken with Spinach', rest: 'Green Detox Kitchen', calories: 540, protein: 48, carbs: 6, fats: 38, price: 299, image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80' }
-  ],
-  endurance: [
-    { meal: 'Breakfast (8:30 AM)', name: 'Overnight Chia Banana Berry Power Oatmeal', rest: 'The Healthy Bowl', calories: 520, protein: 22, carbs: 84, fats: 12, price: 179, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Lunch (1:30 PM)', name: 'Teriyaki Chicken / Tofu Soba Noodle Bowl', rest: 'FitFuel Gourmet', calories: 680, protein: 40, carbs: 95, fats: 14, price: 289, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Snack (5:00 PM)', name: 'High Electrolyte Coconut Date Energy Smoothie', rest: 'Green Detox Kitchen', calories: 290, protein: 12, carbs: 52, fats: 4, price: 149, image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Dinner (8:30 PM)', name: 'Slow Roasted Sweet Potato & Grilled Paneer Bowl', rest: 'Protein Co. Cafe', calories: 590, protein: 32, carbs: 82, fats: 15, price: 259, image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80' }
-  ],
-  balanced: [
-    { meal: 'Breakfast (8:30 AM)', name: 'South Indian Steamed Idli Sambar & Almond Shake', rest: 'The Healthy Bowl', calories: 420, protein: 18, carbs: 64, fats: 10, price: 169, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Lunch (1:30 PM)', name: 'Classic Brown Rice Mediterranean Thali Bowl', rest: 'FitFuel Gourmet', calories: 580, protein: 35, carbs: 70, fats: 16, price: 279, image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Snack (5:00 PM)', name: 'Mixed Fruit & Flax Seed Antioxidant Bowl', rest: 'Green Detox Kitchen', calories: 210, protein: 6, carbs: 38, fats: 5, price: 139, image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=600&auto=format&fit=crop&q=80' },
-    { meal: 'Dinner (8:30 PM)', name: 'Herb Grilled Paneer / Chicken with Sauteed Veggies', rest: 'Protein Co. Cafe', calories: 490, protein: 38, carbs: 42, fats: 18, price: 289, image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80' }
-  ]
-};
 
 let userGoal = 'muscle';
 let userWeight = 70; // kg
@@ -92,7 +60,7 @@ function renderFitMealView() {
   if (!modalOverlayEl) return;
 
   const { targetCalories, proteinGrams, carbsGrams, fatsGrams, goalObj } = calculateMacros();
-  const mealPlan = MEAL_DATABASE[userGoal] || MEAL_DATABASE.muscle;
+  const mealPlan = FITMEAL_PLANS[userGoal] || FITMEAL_PLANS.muscle;
   const totalMealCal = mealPlan.reduce((acc, m) => acc + m.calories, 0);
   const totalMealProt = mealPlan.reduce((acc, m) => acc + m.protein, 0);
   const totalMealCarbs = mealPlan.reduce((acc, m) => acc + m.carbs, 0);
@@ -251,15 +219,7 @@ function renderFitMealView() {
     btn.addEventListener('click', () => {
       const idx = parseInt(btn.dataset.mealIdx, 10);
       const m = mealPlan[idx];
-      addToCart({
-        id: `fit-${userGoal}-${idx}`,
-        name: `${m.name} (${m.meal.split(' ')[0]})`,
-        price: m.price,
-        restaurant: m.rest,
-        restaurantId: 99,
-        image: m.image,
-        isVeg: !m.name.toLowerCase().includes('chicken') && !m.name.toLowerCase().includes('salmon') && !m.name.toLowerCase().includes('egg')
-      });
+      addToCart(fitMealItem(userGoal, idx), FITMEAL_KITCHEN.id, FITMEAL_KITCHEN.name);
       sounds.playPop();
       showToast(`Added ${m.name} to cart! 🥗`, '💪');
     });
@@ -268,15 +228,7 @@ function renderFitMealView() {
   // Add all
   modalOverlayEl.querySelector('#fitmeal-add-all-btn')?.addEventListener('click', () => {
     mealPlan.forEach((m, idx) => {
-      addToCart({
-        id: `fit-${userGoal}-${idx}`,
-        name: `${m.name} (${m.meal.split(' ')[0]})`,
-        price: m.price,
-        restaurant: m.rest,
-        restaurantId: 99,
-        image: m.image,
-        isVeg: !m.name.toLowerCase().includes('chicken') && !m.name.toLowerCase().includes('salmon') && !m.name.toLowerCase().includes('egg')
-      });
+      addToCart(fitMealItem(userGoal, idx), FITMEAL_KITCHEN.id, FITMEAL_KITCHEN.name);
     });
     sounds.playWinCoin();
     showToast(`Whole Day 4-Meal Plan added to Cart! (${totalMealProt}g Protein) 🚀`, '🎉');

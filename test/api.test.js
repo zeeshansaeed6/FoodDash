@@ -52,10 +52,9 @@ describe('FoodDash Backend API Tests (demo mode)', () => {
 
   it('POST /api/orders should create a new order', async () => {
     const orderPayload = {
-      restaurantId: 1,
-      restaurantName: 'Test Restaurant',
-      items: [{ id: '101', name: 'Test Item', price: 100, qty: 1 }],
-      bill: { itemTotal: 100, grandTotal: 150 },
+      restaurantId: 77,
+      items: [{ id: 'swipe-1', qty: 1 }],
+      grandTotal: 329 + 16 + 6,
       paymentMethod: 'card',
       customerLocation: { lat: 12.9, lng: 77.6, address: 'Test' }
     };

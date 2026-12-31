@@ -6,6 +6,14 @@ import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
+import {
+  SIZE_OPTIONS,
+  STYLE_OPTIONS as styleOptions,
+  DIP_OPTIONS as dipOptions,
+  addonOptions as addonOptionsFor,
+  sizePrice,
+  priceCustomization
+} from '../../shared/pricing.js';
 
 let modalOverlayEl = null;
 let currentItem = null;
@@ -46,7 +54,6 @@ function renderCustomizationView() {
 
   // Options state
   let selectedSize = 'Regular';
-  let sizePrice = 0;
   let selectedStyle = 'Classic Traditional';
   let stylePrice = 0;
   let selectedSpice = 'Medium Balanced 🟡';
@@ -55,19 +62,7 @@ function renderCustomizationView() {
   const cookingPreferences = new Set();
   let specialInstructions = '';
 
-  const sizeOptions = [
-    { label: 'Solo / Small', price: Math.max(0, Math.round(basePrice * -0.15)), desc: 'Light portion for 1' },
-    { label: 'Regular', price: 0, desc: 'Standard authentic portion' },
-    { label: 'Medium Feast (+35%)', price: Math.round(basePrice * 0.35), desc: 'Generous serving for 1-2' },
-    { label: 'Jumbo Party Pack (+70%)', price: Math.round(basePrice * 0.7), desc: 'Feast pack for sharing' }
-  ];
-
-  const styleOptions = [
-    { id: 'classic', label: 'Classic Traditional', price: 0, desc: 'Chef’s original master recipe' },
-    { id: 'multigrain', label: 'Whole Wheat / Multigrain', price: 20, desc: 'High fiber, healthy wholesome base' },
-    { id: 'cheeseburst', label: 'Double Cheese Burst', price: 59, desc: 'Rich molten cheese center' },
-    { id: 'keto', label: 'Keto / Low Carb', price: 35, desc: 'Grain-free, high protein base' }
-  ];
+  const sizeOptions = SIZE_OPTIONS.map(size => ({ ...size, price: sizePrice(basePrice, size) }));
 
   const spiceOptions = [
     { label: 'Zero Spice 🟢', desc: 'Aromatic & mild, no chili heat' },
@@ -77,22 +72,7 @@ function renderCustomizationView() {
     { label: 'Ghost Pepper 💀', desc: 'Extreme fiery heat experience' }
   ];
 
-  const dipOptions = [
-    { id: 'garlic-aioli', name: 'Garlic Truffle Aioli Dip', price: 29, kcal: 65, icon: '🧄' },
-    { id: 'peri-mayo', name: 'Zesty Peri-Peri Mayo', price: 25, kcal: 70, icon: '🌶️' },
-    { id: 'mint-chutney', name: 'Fresh Mint & Coriander Chutney', price: 19, kcal: 25, icon: '🌿' },
-    { id: 'cheese-queso', name: 'Warm Molten Cheddar Queso', price: 35, kcal: 85, icon: '🧀' },
-    { id: 'bbq-sauce', name: 'Smoky Chipotle BBQ Glaze', price: 29, kcal: 45, icon: '🍯' }
-  ];
-
-  const addonOptions = [
-    { id: 'cheese', name: 'Extra Molten Mozzarella / Cheese Blend', price: 49, kcal: 90, protein: 5 },
-    { id: 'protein', name: isVeg ? 'Crispy Garlic Paneer Cubes' : 'Tender Grilled Chicken Tikka Strips', price: 69, kcal: 110, protein: 12 },
-    { id: 'mushrooms', name: 'Sautéed Butter Herb Mushrooms & Sweet Corn', price: 45, kcal: 50, protein: 3 },
-    { id: 'crunch', name: 'Crispy Fried Onion Shallots & Jalapenos', price: 25, kcal: 40, protein: 1 },
-    { id: 'dryfruits', name: 'Toasted Cashew Nuts & Almond Flakes', price: 39, kcal: 80, protein: 4 },
-    { id: 'beverage', name: 'Chilled Artisanal Masala Soda / Beverage', price: 45, kcal: 70, protein: 0 },
-  ];
+  const addonOptions = addonOptionsFor(isVeg);
 
   const cookingToggles = [
     { id: 'low-oil', label: '🥗 Less Oil & Light Salt' },
@@ -123,7 +103,12 @@ function renderCustomizationView() {
       }
     });
 
-    const totalPrice = Math.max(0, basePrice + sizePrice + stylePrice + addonsTotal);
+    const { unitPrice: totalPrice } = priceCustomization(currentItem, {
+      size: selectedSize,
+      style: selectedStyle,
+      dips: [...selectedDips],
+      addons: [...selectedAddons]
+    });
     const baseKcal = isVeg ? 340 : 480;
     const baseProtein = isVeg ? 14 : 30;
     const baseCarbs = 42;
@@ -349,7 +334,6 @@ function renderCustomizationView() {
   modalOverlayEl.querySelectorAll('input[name="custom-size"]').forEach((radio, i) => {
     radio.addEventListener('change', () => {
       selectedSize = radio.value;
-      sizePrice = sizeOptions[i].price;
       modalOverlayEl.querySelectorAll('.custom-option-card').forEach((card, idx) => {
         card.classList.toggle('selected', idx === i);
       });

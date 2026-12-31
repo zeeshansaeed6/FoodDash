@@ -817,13 +817,12 @@ function attachEventListeners() {
         image: entry.item.image
       }));
 
-      let preOrderTotal = 0;
-      preOrderedItems.forEach(it => preOrderTotal += it.price * it.quantity);
-
       const user = getCurrentUser();
       const payload = {
         restaurantId: currentRest.id,
         restaurantName: currentRest.name,
+        cityId: currentRest.cityId,
+        cityName: currentRest.cityName || currentRest.city,
         restaurantAddress: currentRest.address || `${currentRest.area || 'Downtown'}, ${currentRest.city || 'Bangalore'}`,
         restaurantImage: currentRest.image || '',
         date: bookingState.date,
@@ -837,8 +836,6 @@ function attachEventListeners() {
         customerPhone: bookingState.customerPhone,
         customerEmail: bookingState.customerEmail,
         preOrderedItems,
-        preOrderTotal,
-        depositPaid: 0,
         userId: user?.id || 'guest_' + Date.now()
       };
 

@@ -2,28 +2,13 @@
 // Restaurant & Menu Router (Dynamic Per Location)
 // ============================================================
 import express from 'express';
-import { generateRestaurantsForCity, categories, offers, db } from '../db.js';
+import { categories, offers, db } from '../db.js';
+import { getRestaurantsForLocation } from '../menus.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { requireRestaurantAccess } from '../access.js';
 import { config } from '../config.js';
 
 const router = express.Router();
-
-// In-memory city restaurant cache
-const cityCache = new Map();
-
-function getRestaurantsForLocation(cityId = 'bangalore', cityName = 'Bangalore', area = '') {
-  const key = `${cityId}_${cityName}_${area}`;
-  if (!cityCache.has(key)) {
-    const list = generateRestaurantsForCity(cityId, cityName, area);
-    cityCache.set(key, list);
-  }
-  const baseList = cityCache.get(key);
-  const custom = db.getCustomRestaurants().filter(r => 
-    r.cityId === cityId || r.cityName.toLowerCase() === cityName.toLowerCase() || cityId === 'all'
-  );
-  return [...custom, ...baseList];
-}
 
 // 1. Get Restaurants (with full multi-parameter filtering & search)
 router.get('/', (req, res) => {
@@ -178,6 +163,10 @@ router.post('/:id/menu', requireAuth, requireRestaurantAccess, (req, res) => {
 
   if (!name || !price || [category, name, desc, image].some(value => value && typeof value !== 'string')) {
     return res.status(400).json({ success: false, message: 'Dish name and price are required' });
+  }
+
+  if (!(parseInt(price) > 0)) {
+    return res.status(400).json({ success: false, message: 'The price must be at least ₹1' });
   }
 
   const result = db.addMenuItem(id, category, {

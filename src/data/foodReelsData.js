@@ -24,7 +24,7 @@ export const foodReels = [
       { user: 'Ananya Roy', avatar: '👩', text: 'The crust bubble charred perfection 🔥', time: '1h ago' }
     ],
     dish: {
-      id: 201,
+      id: 'reel-dish-1',
       name: 'Truffle & Buffalo Mozzarella Pizza',
       price: 449,
       restaurantId: 4,
@@ -54,7 +54,7 @@ export const foodReels = [
       { user: 'Sneha Patel', avatar: '👩', text: 'That sauce drip at the end omg 😍', time: '40m ago' }
     ],
     dish: {
-      id: 101,
+      id: 'reel-dish-2',
       name: 'Gourmet Double Smash Truffle Burger',
       price: 349,
       restaurantId: 2,
@@ -84,7 +84,7 @@ export const foodReels = [
       { user: 'Deepa Rao', avatar: '👩', text: 'Meghana foods level spice kick. Loved it!', time: '2h ago' }
     ],
     dish: {
-      id: 301,
+      id: 'reel-dish-3',
       name: 'Royal Hyderabadi Mutton Dum Biryani',
       price: 420,
       restaurantId: 1,
@@ -114,7 +114,7 @@ export const foodReels = [
       { user: 'Vikram S', avatar: '👨', text: 'Best ₹240 spent this week!', time: '1h ago' }
     ],
     dish: {
-      id: 401,
+      id: 'reel-dish-4',
       name: 'Belgian Molten Chocolate Lava Cake',
       price: 240,
       restaurantId: 5,
@@ -143,7 +143,7 @@ export const foodReels = [
       { user: 'Rohan Joshi', avatar: '👨', text: 'Chewy pearls are top tier. 10/10', time: '1h ago' }
     ],
     dish: {
-      id: 501,
+      id: 'reel-dish-5',
       name: 'Brown Sugar Crème Brûlée Boba',
       price: 220,
       restaurantId: 7,

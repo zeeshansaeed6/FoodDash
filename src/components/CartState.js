@@ -3,11 +3,10 @@
 // ============================================================
 
 const CART_KEY = 'fooddash_cart';
-const COINS_KEY = 'fooddash_dashcoins';
 const GROUP_KEY = 'fooddash_group_session';
 
 let cart = loadCart();
-let dashCoins = loadDashCoins();
+let dashCoins = 0; // The server holds the balance, see setDashCoins
 let groupSession = loadGroupSession();
 let deliverySchedule = { mode: 'asap', date: 'Today', timeSlot: '25-35 mins (Express)' };
 let listeners = [];
@@ -28,31 +27,13 @@ function saveCart() {
   listeners.forEach(fn => fn(cart));
 }
 
-function loadDashCoins() {
-  try {
-    const data = localStorage.getItem(COINS_KEY);
-    return data !== null ? parseInt(data, 10) : 250; // Starting bonus 250 coins (₹125)
-  } catch {
-    return 250;
-  }
-}
-
 export function getDashCoins() {
   return dashCoins;
 }
 
-export function addDashCoins(amount) {
-  dashCoins += amount;
-  localStorage.setItem(COINS_KEY, dashCoins.toString());
+export function setDashCoins(balance) {
+  dashCoins = balance;
   coinsListeners.forEach(fn => fn(dashCoins));
-  return dashCoins;
-}
-
-export function spendDashCoins(amount) {
-  dashCoins = Math.max(0, dashCoins - amount);
-  localStorage.setItem(COINS_KEY, dashCoins.toString());
-  coinsListeners.forEach(fn => fn(dashCoins));
-  return dashCoins;
 }
 
 export function onCoinsChange(fn) {
@@ -151,15 +132,17 @@ export function getCartMacros() {
 }
 
 import { flyItemToCart } from '../utils/flyingCartAnimation.js';
+import { activeLocation } from '../utils/activeLocation.js';
 
 export function addToCart(item, restaurantId, restaurantName, customization = null) {
-  // If adding from different restaurant, clear cart
-  if (cart.restaurantId && cart.restaurantId !== restaurantId) {
+  const { cityId, cityName, area } = activeLocation;
+
+  // If adding from different restaurant, clear cart. Restaurant ids repeat from city to city.
+  if (cart.restaurantId && (cart.restaurantId !== restaurantId || cart.cityId !== cityId)) {
     cart = { restaurantId, restaurantName, items: [] };
   }
 
-  cart.restaurantId = restaurantId;
-  cart.restaurantName = restaurantName;
+  Object.assign(cart, { restaurantId, restaurantName, cityId, cityName, area });
 
   const unitPrice = customization ? customization.totalPrice : item.price;
   const customKey = customization ? `${item.id}-${JSON.stringify(customization.options)}` : `${item.id}`;

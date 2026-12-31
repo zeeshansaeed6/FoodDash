@@ -2,8 +2,11 @@
 // User Router — Profile, Favorites & Saved Addresses
 // ============================================================
 import express from 'express';
+import crypto from 'crypto';
 import { db } from '../db.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import { coinBalance } from '../pricing.js';
+import { SPIN_REWARDS, SPIN_COOLDOWN_MS } from '../../shared/spinRewards.js';
 
 const router = express.Router();
 
@@ -74,6 +77,21 @@ router.post('/addresses', requireAuth, (req, res) => {
     message: 'Address saved successfully',
     addresses
   });
+});
+
+// 5. Daily Lucky Spin: pick the prize and credit any coins
+router.post('/spin', requireAuth, (req, res) => {
+  const nextSpinAt = (req.user.lastSpinAt || 0) + SPIN_COOLDOWN_MS;
+  if (Date.now() < nextSpinAt) {
+    return res.status(429).json({ success: false, message: 'You have already used your free spin today', nextSpinAt });
+  }
+
+  const rewardIndex = crypto.randomInt(SPIN_REWARDS.length);
+  const reward = SPIN_REWARDS[rewardIndex];
+  const dashCoins = coinBalance(req.user) + (reward.type === 'coins' ? reward.amount : 0);
+  db.updateUser(req.user.id, { dashCoins, lastSpinAt: Date.now() });
+
+  res.json({ success: true, rewardIndex, dashCoins });
 });
 
 export default router;

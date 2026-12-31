@@ -5,6 +5,7 @@ import express from 'express';
 import { db } from '../db.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { canManageRestaurant, canViewReservation, forbidden } from '../access.js';
+import { priceItems } from '../pricing.js';
 
 const router = express.Router();
 
@@ -52,9 +53,7 @@ router.post('/book', requireAuth, (req, res) => {
       customerName,
       customerPhone,
       customerEmail,
-      preOrderedItems,
-      preOrderTotal,
-      depositPaid
+      preOrderedItems
     } = req.body;
 
     if (!restaurantId || !date || !timeSlot || !guests) {
@@ -62,6 +61,15 @@ router.post('/book', requireAuth, (req, res) => {
         success: false,
         message: 'Missing required reservation fields (restaurantId, date, timeSlot, guests)'
       });
+    }
+
+    let preOrder = { items: [], itemTotal: 0 };
+    if (Array.isArray(preOrderedItems) && preOrderedItems.length > 0) {
+      const requested = preOrderedItems.map(item => ({ id: item?.id, qty: item?.quantity }));
+      preOrder = priceItems(requested, restaurantId, req.body);
+      if (preOrder.error) {
+        return res.status(400).json({ success: false, message: preOrder.error });
+      }
     }
 
     const userId = req.user.id;
@@ -86,9 +94,8 @@ router.post('/book', requireAuth, (req, res) => {
       customerName: finalName,
       customerPhone: finalPhone,
       customerEmail: finalEmail,
-      preOrderedItems: preOrderedItems || [],
-      preOrderTotal: preOrderTotal || 0,
-      depositPaid: depositPaid || 0
+      preOrderedItems: preOrder.items.map(({ id, name, price, qty, image }) => ({ id, name, price, quantity: qty, image })),
+      preOrderTotal: preOrder.itemTotal
     });
 
     res.status(201).json({

@@ -10,7 +10,7 @@ export function open3DFoodInspectorModal(dishItem = null, restaurant = null) {
   if (existing) existing.remove();
 
   const item = dishItem || {
-    id: 101,
+    id: 'reel-dish-2', // Sold in the reels too, which is where the server finds its price
     name: 'Gourmet Double Smash Truffle Burger',
     price: 349,
     isVeg: false,
