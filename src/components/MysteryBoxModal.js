@@ -4,43 +4,11 @@
 import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { MYSTERY_TIERS, MYSTERY_BOX_KITCHEN, mysteryBoxItem } from '../../shared/specialItems.js';
 
 let modalOverlayEl = null;
 
-const TIERS = [
-  {
-    id: 'bronze',
-    name: '🥉 Bronze Mystery Cravings',
-    price: 199,
-    value: '₹350+ value',
-    color: '#cd7f32',
-    icon: '🎁',
-    desc: '1 Main Dish + 1 Appetizer + 1 Dip from top-rated kitchens',
-    dishes: ['Paneer Butter Masala Roll', 'Crispy Peri-Peri Fries', 'Garlic Mayo Dip']
-  },
-  {
-    id: 'silver',
-    name: '🥈 Silver Gourmet Feast',
-    price: 399,
-    value: '₹650+ value',
-    color: '#c0c0c0',
-    icon: '✨',
-    desc: '2 Main Courses + 1 Starter + 1 Dessert + Drink',
-    dishes: ['Smoky Chicken Tikka Dum Biryani', 'Butter Garlic Naan', 'Gulab Jamun (2 pcs)', 'Spiced Mint Masala Chaas']
-  },
-  {
-    id: 'gold',
-    name: '🥇 Gold Luxury Crate',
-    price: 699,
-    value: '₹1,150+ value',
-    color: '#ffd700',
-    icon: '👑',
-    desc: 'Chef Signature Platter + 2 Entrees + 2 Artisanal Desserts + 2 Premium Shakes',
-    dishes: ['Truffle Alfredo Fettuccine', 'Classic Wood-fired Pizza', 'Warm Belgian Dark Chocolate Waffle', 'Lotus Biscoff Monster Shake']
-  }
-];
-
-let selectedTier = TIERS[1]; // silver default
+let selectedTier = MYSTERY_TIERS[1]; // silver default
 let dietaryType = 'all'; // all, veg, nonveg, desserts
 let isUnboxed = false;
 let isUnboxingAnimation = false;
@@ -99,7 +67,7 @@ function renderMysteryBoxView() {
               1. Choose Mystery Crate Tier
             </div>
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
-              ${TIERS.map(t => `
+              ${MYSTERY_TIERS.map(t => `
                 <div class="mystery-tier-card ${t.id === selectedTier.id ? 'active' : ''}" data-tier-id="${t.id}" style="background: var(--clr-surface); border: 2px solid ${t.id === selectedTier.id ? '#ec4899' : 'var(--clr-border)'}; border-radius: 14px; padding: 14px; text-align: center; cursor: pointer; transition: all 0.2s;">
                   <div style="font-size: 28px; margin-bottom: 6px;">${t.icon}</div>
                   <div style="font-weight: 800; font-size: 13px; color: white;">${t.name.split(' ')[1]}</div>
@@ -195,7 +163,7 @@ function renderMysteryBoxView() {
   modalOverlayEl.querySelectorAll('.mystery-tier-card').forEach(card => {
     card.addEventListener('click', () => {
       const id = card.dataset.tierId;
-      selectedTier = TIERS.find(t => t.id === id) || TIERS[1];
+      selectedTier = MYSTERY_TIERS.find(t => t.id === id) || MYSTERY_TIERS[1];
       renderMysteryBoxView();
     });
   });
@@ -230,15 +198,7 @@ function renderMysteryBoxView() {
 
   // Add to cart
   const addCartHandler = () => {
-    addToCart({
-      id: `mystery-${selectedTier.id}-${Date.now()}`,
-      name: `${selectedTier.name} (${dietaryType.toUpperCase()})`,
-      price: selectedTier.price,
-      restaurant: 'Chef Curated Blind Box',
-      restaurantId: 88,
-      image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80',
-      isVeg: dietaryType === 'veg'
-    });
+    addToCart(mysteryBoxItem(selectedTier, dietaryType), MYSTERY_BOX_KITCHEN.id, MYSTERY_BOX_KITCHEN.name);
     sounds.playWinCoin();
     showToast(`Added ${selectedTier.name} to Cart! 🎁`, '🛒');
     closeMysteryBoxModal();

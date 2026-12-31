@@ -1,26 +1,16 @@
 // ============================================================
 // Gamified "Spin the Wheel" Daily Rewards & DashCoins
 // ============================================================
-import { addDashCoins, getDashCoins } from './CartState.js';
+import { setDashCoins, getDashCoins } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
-import { getCurrentUser } from '../api/client.js';
+import { getCurrentUser, claimDailySpin } from '../api/client.js';
 import { openLoginModal } from './LoginModal.js';
+import { SPIN_REWARDS, SPIN_COOLDOWN_MS } from '../../shared/spinRewards.js';
 
 let modalOverlayEl = null;
 let isSpinning = false;
 let countdownInterval = null;
-
-const REWARDS = [
-  { id: 'coins500', label: '+500 Coins', color: '#ff4757', desc: 'Added ₹250 to DashCoins Wallet!', type: 'coins', amount: 500 },
-  { id: 'spin70', label: '70% MEGA', color: '#3742fa', desc: 'Code: MEGA70 (70% OFF up to ₹250)', type: 'coupon', code: 'MEGA70' },
-  { id: 'freedel', label: 'Free Delivery', color: '#2ed573', desc: 'Code: FREEDEL (Free express delivery pass)', type: 'coupon', code: 'FREEDEL' },
-  { id: 'coins150', label: '+150 Coins', color: '#ffa502', desc: 'Added ₹75 to DashCoins Wallet!', type: 'coins', amount: 150 },
-  { id: 'goldvip', label: '1-Mo Gold', color: '#8b5cf6', desc: 'Code: VIPGOLD (Free delivery on every order for 30 days)', type: 'coupon', code: 'VIPGOLD' },
-  { id: 'dessert', label: 'Free Dessert', color: '#ec4899', desc: 'Code: FREESWEET (Free Belgian Waffle or Brownie)', type: 'coupon', code: 'FREESWEET' },
-  { id: 'flat40', label: '40% OFF', color: '#06b6d4', desc: 'Code: PARTY40 (40% OFF up to ₹180)', type: 'coupon', code: 'PARTY40' },
-  { id: 'coins50', label: '+50 Coins', color: '#eab308', desc: 'Added ₹25 to DashCoins Wallet!', type: 'coins', amount: 50 }
-];
 
 export function initSpinWheelModal() {
   if (modalOverlayEl) return;
@@ -60,9 +50,8 @@ function renderSpinWheel() {
   const user = getCurrentUser();
   const storageKey = `fooddash_last_spin_${user ? user.id : 'guest'}`;
   const lastSpinTime = parseInt(localStorage.getItem(storageKey) || '0', 10);
-  const COOLDOWN_MS = 24 * 60 * 60 * 1000;
   const timeSince = Date.now() - lastSpinTime;
-  const isOnCooldown = timeSince < COOLDOWN_MS;
+  const isOnCooldown = timeSince < SPIN_COOLDOWN_MS;
 
   const currentCoins = getDashCoins();
 
@@ -137,7 +126,7 @@ function renderSpinWheel() {
   if (isOnCooldown) {
     if (countdownInterval) clearInterval(countdownInterval);
     const updateCountdown = () => {
-      const remaining = COOLDOWN_MS - (Date.now() - lastSpinTime);
+      const remaining = SPIN_COOLDOWN_MS - (Date.now() - lastSpinTime);
       const timerEl = modalOverlayEl.querySelector('#spin-countdown-display');
       if (remaining <= 0) {
         clearInterval(countdownInterval);
@@ -158,21 +147,28 @@ function renderSpinWheel() {
   const resultBox = modalOverlayEl.querySelector('#spin-result-box');
 
   if (!isOnCooldown) {
-    spinBtn.addEventListener('click', () => {
+    spinBtn.addEventListener('click', async () => {
       if (isSpinning) return;
       isSpinning = true;
       spinBtn.disabled = true;
       spinBtn.style.opacity = '0.5';
       spinBtn.textContent = 'Spinning...';
 
-      // Record spin timestamp
+      const spin = await claimDailySpin();
+      if (!spin.success) {
+        isSpinning = false;
+        // The server knows about spins made on other devices
+        if (spin.nextSpinAt) localStorage.setItem(storageKey, spin.nextSpinAt - SPIN_COOLDOWN_MS);
+        showToast(spin.message, '⚠️');
+        renderSpinWheel();
+        return;
+      }
       localStorage.setItem(storageKey, Date.now().toString());
 
-      // Pick random prize
-      const winIndex = Math.floor(Math.random() * REWARDS.length);
-      const winningReward = REWARDS[winIndex];
+      const winIndex = spin.rewardIndex;
+      const winningReward = SPIN_REWARDS[winIndex];
 
-      const numSlices = REWARDS.length;
+      const numSlices = SPIN_REWARDS.length;
       const sliceAngle = (2 * Math.PI) / numSlices;
       const extraSpins = 5 + Math.floor(Math.random() * 3);
       const targetSliceCenter = (numSlices - winIndex - 0.5) * sliceAngle - (Math.PI / 2);
@@ -208,7 +204,7 @@ function renderSpinWheel() {
           triggerConfetti();
 
           if (winningReward.type === 'coins') {
-            addDashCoins(winningReward.amount);
+            setDashCoins(spin.dashCoins);
             const balEl = modalOverlayEl.querySelector('#modal-coin-balance');
             if (balEl) balEl.textContent = getDashCoins();
           }
@@ -235,7 +231,7 @@ function drawWheel(ctx, rotation) {
   const cx = width / 2;
   const cy = height / 2;
   const radius = 135;
-  const numSlices = REWARDS.length;
+  const numSlices = SPIN_REWARDS.length;
   const sliceAngle = (2 * Math.PI) / numSlices;
 
   ctx.clearRect(0, 0, width, height);
@@ -247,7 +243,7 @@ function drawWheel(ctx, rotation) {
   for (let i = 0; i < numSlices; i++) {
     const start = i * sliceAngle;
     const end = start + sliceAngle;
-    const reward = REWARDS[i];
+    const reward = SPIN_REWARDS[i];
 
     // Sector arc
     ctx.beginPath();

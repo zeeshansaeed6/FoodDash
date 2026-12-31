@@ -8,6 +8,7 @@ import { db } from '../db.js';
 import { generateToken, requireAuth } from '../middleware/authMiddleware.js';
 import { config } from '../config.js';
 import { verifyGoogleIdToken } from '../googleAuth.js';
+import { coinBalance } from '../pricing.js';
 
 const router = express.Router();
 
@@ -213,7 +214,8 @@ router.get('/me', requireAuth, (req, res) => {
       avatar: req.user.avatar,
       addresses: req.user.addresses || [],
       settings: req.user.settings || { vegOnly: false, notifications: true, smsUpdates: true, darkMode: true },
-      favorites: req.user.favorites || []
+      favorites: req.user.favorites || [],
+      dashCoins: coinBalance(req.user)
     }
   });
 });

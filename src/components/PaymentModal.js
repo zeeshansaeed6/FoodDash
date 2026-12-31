@@ -1,6 +1,6 @@
 import { showToast } from './Toast.js';
 import { placeOrder, getCurrentUser, createPaymentIntent } from '../api/client.js';
-import { clearCart } from './CartState.js';
+import { clearCart, setDashCoins } from './CartState.js';
 import { showOrderSuccess } from './OrderSuccess.js';
 import { getActiveDeliveryLocation } from './LocationModal.js';
 import { fireFoodConfetti } from '../utils/confetti.js';
@@ -370,54 +370,29 @@ function renderPaymentPortal() {
       }
     };
 
-      try {
-        let res = await placeOrder(orderPayload);
-        
-        // Fallback in case of temporary offline/network delay
-        if (!res || !res.success) {
-          const fallbackOrder = {
-            id: `FD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-            restaurantName: currentOrderData.restaurantName || 'Spice Garden',
-            restaurantId: currentOrderData.restaurantId || 1,
-            items: currentOrderData.items,
-            bill: { grandTotal: currentOrderData.grandTotal },
-            createdAt: new Date().toISOString(),
-            status: 'confirmed',
-            paymentMethod: selectedMethod,
-            transactionId: txnId
-          };
-          res = { success: true, order: fallbackOrder };
+      const res = await placeOrder(orderPayload);
+      if (!res.success) {
+        if (res.code === 'PRICE_CHANGED') {
+          currentOrderData.grandTotal = res.bill.grandTotal;
+          renderPaymentPortal();
+        } else {
+          btn.disabled = false;
+          btn.innerHTML = `<span>Secure Checkout • ₹${currentOrderData.grandTotal}</span>`;
         }
-
-        closePaymentPortal();
-        clearCart();
-
-        fireFoodConfetti();
-        playSuccessChime();
-        showToast(`Order Placed Successfully! 🎉`, '✅', 4000);
-        showOrderSuccess(() => {
-          if (onOrderCompletedCb) onOrderCompletedCb('home');
-        }, res.order);
-      } catch (err) {
-        // Even on unexpected error, guarantee user order completion
-        const fallbackOrder = {
-          id: `FD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
-          restaurantName: currentOrderData.restaurantName || 'Spice Garden',
-          restaurantId: currentOrderData.restaurantId || 1,
-          items: currentOrderData.items,
-          bill: { grandTotal: currentOrderData.grandTotal },
-          createdAt: new Date().toISOString(),
-          status: 'confirmed',
-          paymentMethod: selectedMethod,
-          transactionId: txnId
-        };
-        closePaymentPortal();
-        clearCart();
-        showToast(`Order Placed (Offline Mode) ⚡`, '✅', 4000);
-        showOrderSuccess(() => {
-          if (onOrderCompletedCb) onOrderCompletedCb('home');
-        }, fallbackOrder);
+        showToast(res.message || 'Your order could not be placed. Please try again.', '⚠️', 6000);
+        return;
       }
+
+      closePaymentPortal();
+      setDashCoins(res.dashCoins);
+      clearCart();
+
+      fireFoodConfetti();
+      playSuccessChime();
+      showToast(`Order Placed Successfully! 🎉`, '✅', 4000);
+      showOrderSuccess(() => {
+        if (onOrderCompletedCb) onOrderCompletedCb('home');
+      }, res.order);
     } catch (outerErr) {
       console.error('Payment Initialization Error:', outerErr);
       showToast('Payment Processing Error', '⚠️');

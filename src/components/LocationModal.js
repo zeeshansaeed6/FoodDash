@@ -5,15 +5,7 @@ import { showToast } from './Toast.js';
 import { getPopularCities, searchLocations } from '../api/client.js';
 import { mountInteractivePinDropper } from '../utils/googleMaps.js';
 import { esc } from '../utils/escapeHtml.js';
-
-let activeLocation = {
-  cityId: 'bangalore',
-  cityName: 'Bangalore',
-  area: 'Koramangala 4th Block',
-  fullTitle: 'Koramangala 4th Block, Bangalore',
-  lat: 12.9352,
-  lng: 77.6245
-};
+import { activeLocation, setActiveLocation } from '../utils/activeLocation.js';
 
 export function getActiveDeliveryLocation() {
   return activeLocation;
@@ -278,7 +270,7 @@ export function createLocationModal(onChange) {
   }
 
   function setLocation(loc) {
-    activeLocation = loc;
+    setActiveLocation(loc);
     if (onLocationChangeCb) onLocationChangeCb(activeLocation);
     showToast(`Delivering to ${loc.fullTitle}`, '📍', 3000);
     closeLocationModal();

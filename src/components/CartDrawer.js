@@ -4,10 +4,10 @@ import {
   getCartCount, 
   getCartMacros,
   getDashCoins,
-  spendDashCoins,
   updateItemQty, 
   clearCart, 
   onCartChange,
+  onCoinsChange,
   getGroupSession,
   getDeliverySchedule,
   setDeliverySchedule
@@ -22,17 +22,16 @@ import { loadGoogleMapsApi } from '../utils/googleMaps.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
+import { calculateBill, checkPromo } from '../../shared/pricing.js';
 
 let isOpen = false;
 let drawerEl = null;
 let overlayEl = null;
 let tipAmount = 0;
-let appliedDiscount = 0;
 let appliedCouponCode = '';
 let selectedInstruction = 'Leave at door';
 let selectedPayment = 'upi';
 let isRedeemingCoins = false;
-let coinsRedeemedVal = 0;
 let selectedDeliverySpeed = 'standard';
 let isNoCutlery = true;
 let isGiftPackaging = false;
@@ -53,13 +52,13 @@ export function createCartDrawer(onGoHome) {
   onCartChange(() => {
     // Reset discount if cart becomes empty
     if (getCartCount() === 0) {
-      appliedDiscount = 0;
       appliedCouponCode = '';
       isRedeemingCoins = false;
-      coinsRedeemedVal = 0;
     }
     renderDrawerContent(onGoHome);
   });
+
+  onCoinsChange(() => renderDrawerContent(onGoHome));
 
   document.body.appendChild(overlayEl);
   document.body.appendChild(drawerEl);
@@ -125,16 +124,20 @@ function renderDrawerContent(onGoHome) {
     return;
   }
 
-  const deliveryFee = total > 199 ? 0 : 25;
-  const speedFee = selectedDeliverySpeed === 'priority' ? 29 : selectedDeliverySpeed === 'eco' ? -10 : 0;
-  const giftFee = isGiftPackaging ? 15 : 0;
-  const tax = Math.round(total * 0.05);
-  const platformFee = 6;
-  const discount = appliedDiscount;
-  const maxCoinDiscount = Math.min(Math.floor(availableCoins / 2), Math.round(total * 0.3));
-  coinsRedeemedVal = isRedeemingCoins ? maxCoinDiscount : 0;
-
-  const grandTotal = Math.max(0, total + deliveryFee + speedFee + giftFee + tax + platformFee + tipAmount - discount - coinsRedeemedVal);
+  const billFor = (coins) => calculateBill({
+    itemTotal: total,
+    deliverySpeed: selectedDeliverySpeed,
+    isGiftPackaging,
+    tip: tipAmount,
+    couponCode: appliedCouponCode,
+    coins
+  });
+  const maxCoinDiscount = billFor(availableCoins).coinsDiscount;
+  const bill = billFor(isRedeemingCoins ? availableCoins : 0);
+  const { deliveryFee, speedFee, tax, platformFee, coinsDiscount, grandTotal } = bill;
+  const discount = bill.couponDiscount;
+  // Removing dishes can take the cart below the coupon's minimum
+  appliedCouponCode = bill.couponCode;
 
   const itemsHtml = cart.items.map(item => {
     const itemKey = item.customKey || item.id;
@@ -322,9 +325,9 @@ function renderDrawerContent(onGoHome) {
         <input type="text" class="cart-drawer__coupon-input" id="coupon-input" placeholder="Enter promo code" value="${esc(appliedCouponCode)}" aria-label="Coupon code" />
         <button class="btn btn-ghost btn-sm" id="apply-coupon-btn">Apply</button>
       </div>
-      ${appliedDiscount > 0 ? `
+      ${discount > 0 ? `
         <div style="font-size: 12px; color: var(--clr-success); margin-top: 6px; display: flex; justify-content: space-between;">
-          <span>✅ Code <b>${esc(appliedCouponCode)}</b> applied (-₹${appliedDiscount})</span>
+          <span>✅ Code <b>${esc(appliedCouponCode)}</b> applied (-₹${discount})</span>
           <button id="remove-coupon-btn" style="background: none; border: none; color: #ff5252; cursor: pointer; font-size: 11px;">Remove</button>
         </div>
       ` : ''}
@@ -394,10 +397,10 @@ function renderDrawerContent(onGoHome) {
         <span>-₹${discount}</span>
       </div>
       ` : ''}
-      ${coinsRedeemedVal > 0 ? `
+      ${coinsDiscount > 0 ? `
       <div class="cart-drawer__bill-row discount" style="color: #ffa502;">
         <span class="cart-drawer__bill-label">🪙 DashCoins Redeemed</span>
-        <span>-₹${coinsRedeemedVal}</span>
+        <span>-₹${coinsDiscount}</span>
       </div>
       ` : ''}
       <div class="cart-drawer__bill-row total">
@@ -517,7 +520,6 @@ function renderDrawerContent(onGoHome) {
 
   // Remove coupon button
   drawerEl.querySelector('#remove-coupon-btn')?.addEventListener('click', () => {
-    appliedDiscount = 0;
     appliedCouponCode = '';
     showToast('Coupon removed', 'ℹ️');
     renderDrawerContent(onGoHome);
@@ -554,19 +556,6 @@ function renderDrawerContent(onGoHome) {
       openLoginModal();
       showToast('Please sign in or register to place your order 🔐', '👤');
       return;
-    }
-
-    const deliveryFee = total > 199 ? 0 : 25;
-    const speedFee = selectedDeliverySpeed === 'priority' ? 29 : selectedDeliverySpeed === 'eco' ? -10 : 0;
-    const giftFee = isGiftPackaging ? 15 : 0;
-    const tax = Math.round(total * 0.05);
-    const platformFee = 6;
-    const discount = appliedDiscount;
-    const coinsDiscount = coinsRedeemedVal;
-    const grandTotal = Math.max(0, total + deliveryFee + speedFee + giftFee + tax + platformFee + tipAmount - discount - coinsDiscount);
-
-    if (coinsDiscount > 0) {
-      spendDashCoins(coinsDiscount * 2);
     }
 
     const checkoutBtn = drawerEl.querySelector('#proceed-to-pay-btn');
@@ -629,18 +618,16 @@ function renderDrawerContent(onGoHome) {
       restaurantName: cart.restaurantName,
       restaurantLocation: realRestLoc,
       customerLocation: { lat: loc.lat, lng: loc.lng, address: loc.fullTitle },
+      cityId: cart.cityId,
+      cityName: cart.cityName,
+      area: cart.area,
       items: cart.items,
-      itemTotal: total,
-      deliveryFee,
-      speedFee,
-      giftFee,
       deliverySpeed: selectedDeliverySpeed,
       isNoCutlery,
       isGiftPackaging,
-      tax,
-      platformFee,
       tip: tipAmount,
-      discount: discount + coinsDiscount,
+      couponCode: appliedCouponCode,
+      redeemCoins: isRedeemingCoins,
       grandTotal,
       deliveryAddress: loc.fullTitle,
       deliveryInstruction: selectedInstruction,
@@ -653,33 +640,14 @@ function renderDrawerContent(onGoHome) {
   });
 }
 
-async function applyCoupon(code, itemTotal, onGoHome) {
-  if (code === 'SPIN50') {
-    appliedDiscount = Math.min(150, Math.round(itemTotal * 0.5));
-    appliedCouponCode = 'SPIN50';
-    sounds.playSuccess();
-    showToast('Lucky Spin 50% discount applied!', '🎯');
-    renderDrawerContent(onGoHome);
+function applyCoupon(code, itemTotal, onGoHome) {
+  const promo = checkPromo(code, itemTotal);
+  if (!promo.success) {
+    showToast(promo.message, '⚠️');
     return;
   }
-
-  try {
-    const res = await fetch('/api/orders/meta/promos/apply', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, itemTotal })
-    }).then(r => r.json());
-
-    if (res.success) {
-      appliedDiscount = res.discount;
-      appliedCouponCode = res.code;
-      sounds.playSuccess();
-      showToast(res.message, '🎉');
-      renderDrawerContent(onGoHome);
-    } else {
-      showToast(res.message || 'Invalid coupon code', '⚠️');
-    }
-  } catch (e) {
-    showToast('Failed to apply coupon', '❌');
-  }
+  appliedCouponCode = promo.code;
+  sounds.playSuccess();
+  showToast(promo.message, '🎉');
+  renderDrawerContent(onGoHome);
 }

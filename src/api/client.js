@@ -136,6 +136,10 @@ export async function logoutUser() {
   window.location.reload();
 }
 
+export async function claimDailySpin() {
+  return apiRequest('/user/spin', { method: 'POST' });
+}
+
 // ----------------- Locations APIs -----------------
 export async function getPopularCities() {
   return apiRequest('/locations');

@@ -36,10 +36,13 @@ import { renderDriverPage } from './pages/DriverPage.js';
 import { renderProfilePage } from './pages/ProfilePage.js';
 import { createMobileBottomNav } from './components/MobileBottomNav.js';
 import { checkSession, getCurrentUser, onAuthChange } from './api/client.js';
+import { setDashCoins } from './components/CartState.js';
+import { activeLocation } from './utils/activeLocation.js';
 
 // App state
 let currentPage = 'home';
 let currentData = null;
+let menuCityId = null; // City of the restaurant page on screen
 
 // DOM
 const app = document.getElementById('app');
@@ -92,6 +95,7 @@ function renderCurrentPage() {
       renderHomePage(mainContent, navigate);
       break;
     case 'restaurant':
+      menuCityId = activeLocation.cityId;
       renderRestaurantPage(mainContent, currentData, navigate);
       break;
     case 'search':
@@ -196,6 +200,8 @@ async function init() {
     return; // Halt rendering of the rest of the app
   }
 
+  setDashCoins(user.dashCoins);
+
   // Render navbar
   const navbar = renderNavbar(toggleCartDrawer, navigate);
   app.appendChild(navbar);
@@ -211,6 +217,9 @@ async function init() {
     if (locText) locText.textContent = newLocation.fullTitle;
     if (currentPage === 'home') {
       renderHomePage(mainContent, navigate);
+    } else if (currentPage === 'restaurant' && newLocation.cityId !== menuCityId) {
+      // The open menu belongs to the previous city
+      navigate('home');
     }
   });
   createLoginModal();

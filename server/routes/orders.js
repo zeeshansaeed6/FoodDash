@@ -5,6 +5,8 @@ import express from 'express';
 import { db } from '../db.js';
 import { optionalAuth, requireAuth } from '../middleware/authMiddleware.js';
 import { canManageRestaurant, canManageDriver, canViewOrder, forbidden } from '../access.js';
+import { priceOrder, coinBalance } from '../pricing.js';
+import { PROMOS, checkPromo, COINS_PER_RUPEE } from '../../shared/pricing.js';
 
 const router = express.Router();
 
@@ -27,17 +29,9 @@ function hideCustomer(order) {
 router.post('/', requireAuth, (req, res) => {
   const {
     restaurantId,
-    restaurantName,
     restaurantAddress,
     restaurantLocation,
     cityName,
-    items,
-    itemTotal,
-    deliveryFee,
-    tax,
-    platformFee,
-    tip,
-    discount,
     grandTotal,
     deliveryAddress,
     customerLocation,
@@ -45,8 +39,22 @@ router.post('/', requireAuth, (req, res) => {
     paymentMethod
   } = req.body;
 
-  if (!Array.isArray(items) || items.length === 0 || !items.every(i => i && typeof i === 'object')) {
-    return res.status(400).json({ success: false, message: 'Cannot place empty order' });
+  const { error, items, restaurantName, bill } = priceOrder(req.user, req.body);
+  if (error) {
+    return res.status(400).json({ success: false, message: error });
+  }
+  // Never charge a total the customer has not seen
+  if (grandTotal !== bill.grandTotal) {
+    return res.status(409).json({
+      success: false,
+      code: 'PRICE_CHANGED',
+      message: `The total for this order is now ₹${bill.grandTotal}. Please check it and pay again.`,
+      bill
+    });
+  }
+
+  if (bill.coinsDiscount > 0) {
+    db.updateUser(req.user.id, { dashCoins: coinBalance(req.user) - bill.coinsDiscount * COINS_PER_RUPEE });
   }
 
   const order = db.createOrder({
@@ -54,21 +62,13 @@ router.post('/', requireAuth, (req, res) => {
     userName: req.user.name,
     userPhone: req.user.phone,
     userEmail: req.user.email,
-    restaurantId: restaurantId || 1,
-    restaurantName: restaurantName || 'Spice Garden',
+    restaurantId: Number(restaurantId),
+    restaurantName,
     restaurantAddress: restaurantAddress || '',
     restaurantLocation: restaurantLocation || null,
     cityName: cityName || 'Bangalore',
     items,
-    bill: {
-      itemTotal: itemTotal || 0,
-      deliveryFee: deliveryFee || 0,
-      tax: tax || 0,
-      platformFee: platformFee || 6,
-      tip: tip || 0,
-      discount: discount || 0,
-      grandTotal: grandTotal || 0
-    },
+    bill,
     deliveryAddress: deliveryAddress || 'Current Location',
     customerLocation: customerLocation || null,
     deliveryInstruction: deliveryInstruction || 'Leave at door',
@@ -85,7 +85,8 @@ router.post('/', requireAuth, (req, res) => {
   res.status(201).json({
     success: true,
     message: 'Order placed successfully!',
-    order
+    order,
+    dashCoins: coinBalance(db.findUserById(req.user.id))
   });
 });
 
@@ -342,48 +343,14 @@ router.get('/:id', requireAuth, (req, res) => {
 
 // 7. Promos: Get active promo coupons
 router.get('/meta/promos', (req, res) => {
-  const promos = [
-    { code: 'WELCOME50', title: 'Flat ₹50 OFF', desc: 'On orders above ₹199', discount: 50, minOrder: 199 },
-    { code: 'TASTY20', title: '20% OFF up to ₹120', desc: 'On orders above ₹250', discountPercent: 20, maxDiscount: 120, minOrder: 250 },
-    { code: 'FREEDEL', title: 'Free Delivery', desc: 'Free delivery on orders above ₹199', discount: 25, minOrder: 199 },
-    { code: 'PARTY40', title: '40% OFF up to ₹200', desc: 'On party orders above ₹599', discountPercent: 40, maxDiscount: 200, minOrder: 599 },
-    { code: 'FLAT100', title: 'Flat ₹100 OFF', desc: 'Special weekend deal on orders above ₹399', discount: 100, minOrder: 399 }
-  ];
-  res.json({ success: true, promos });
+  res.json({ success: true, promos: PROMOS });
 });
 
 // 8. Promos: Validate & Apply Promo
 router.post('/meta/promos/apply', (req, res) => {
   const { code, itemTotal } = req.body;
-  const subtotal = parseInt(itemTotal) || 0;
-  const upperCode = (code || '').toUpperCase().trim();
-
-  const promos = {
-    'WELCOME50': { discount: 50, minOrder: 199, desc: 'Flat ₹50 OFF' },
-    'TASTY20': { discount: Math.min(120, Math.round(subtotal * 0.20)), minOrder: 250, desc: '20% OFF' },
-    'FREEDEL': { discount: 25, minOrder: 199, desc: 'Free Delivery (₹25 OFF)' },
-    'PARTY40': { discount: Math.min(200, Math.round(subtotal * 0.40)), minOrder: 599, desc: '40% OFF' },
-    'FLAT100': { discount: 100, minOrder: 399, desc: 'Flat ₹100 OFF' }
-  };
-
-  const promo = promos[upperCode];
-  if (!promo) {
-    return res.status(400).json({ success: false, message: `Invalid coupon code "${upperCode}"` });
-  }
-
-  if (subtotal < promo.minOrder) {
-    return res.status(400).json({
-      success: false,
-      message: `Coupon "${upperCode}" requires minimum cart value of ₹${promo.minOrder} (Add ₹${promo.minOrder - subtotal} more)`
-    });
-  }
-
-  res.json({
-    success: true,
-    code: upperCode,
-    discount: promo.discount,
-    message: `🎉 Coupon "${upperCode}" applied! You saved ₹${promo.discount}`
-  });
+  const result = checkPromo(code, parseInt(itemTotal) || 0);
+  res.status(result.success ? 200 : 400).json(result);
 });
 
 // 9. AI Foodie Support Chatbot

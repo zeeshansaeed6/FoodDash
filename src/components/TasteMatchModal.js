@@ -4,76 +4,9 @@
 import { addToCart } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
+import { TASTE_MATCH_DISHES, TASTE_MATCH_KITCHEN, tasteMatchItem } from '../../shared/specialItems.js';
 
 let modalOverlayEl = null;
-
-const DISH_CARDS = [
-  {
-    id: 'swipe-1',
-    name: 'Truffle Mushroom Double Cheese Smash Burger',
-    restaurant: 'The Burger Den',
-    price: 329,
-    rating: 4.8,
-    time: '20-25m',
-    tags: ['🍔 Burger', '🧀 Cheesy', '🍄 Gourmet Truffle'],
-    calories: '680 kcal',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-    matchScore: '98% Taste Match 🔥',
-    isVeg: true
-  },
-  {
-    id: 'swipe-2',
-    name: 'Charcoal Smoked Dum Hyderabadi Chicken Biryani',
-    restaurant: 'Nawab Royal Kitchen',
-    price: 379,
-    rating: 4.9,
-    time: '25-30m',
-    tags: ['🍗 Authentic Dum', '🌶️ Medium Spice', '👑 Bestseller'],
-    calories: '750 kcal',
-    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80',
-    matchScore: '96% Taste Match 🔥',
-    isVeg: false
-  },
-  {
-    id: 'swipe-3',
-    name: 'Creamy Garlic Butter Truffle Fettuccine Alfredo',
-    restaurant: 'Trattoria Bella',
-    price: 359,
-    rating: 4.7,
-    time: '20-30m',
-    tags: ['🍝 Handmade Pasta', '🧄 Garlic Herb', '🇮🇹 Italian'],
-    calories: '620 kcal',
-    image: 'https://images.unsplash.com/photo-1621996346565-e3d5d6281734?w=600&auto=format&fit=crop&q=80',
-    matchScore: '94% Taste Match 🔥',
-    isVeg: true
-  },
-  {
-    id: 'swipe-4',
-    name: 'Crunchy Tempura Prawns & Salmon Sushi Maki Roll',
-    restaurant: 'Tokyo Street Wok',
-    price: 449,
-    rating: 4.9,
-    time: '25-35m',
-    tags: ['🍣 Fresh Sushi', '🥢 Wasabi Aioli', '✨ Chef Special'],
-    calories: '480 kcal',
-    image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=600&auto=format&fit=crop&q=80',
-    matchScore: '95% Taste Match 🔥',
-    isVeg: false
-  },
-  {
-    id: 'swipe-5',
-    name: 'Belgian Dark Chocolate Molten Waffle with Ice Cream',
-    restaurant: 'The Waffle & Berry Co.',
-    price: 249,
-    rating: 4.9,
-    time: '15-20m',
-    tags: ['🧇 Belgian Waffle', '🍫 Pure Callebaut', '🍦 Vanilla Bean'],
-    calories: '540 kcal',
-    image: 'https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=600&auto=format&fit=crop&q=80',
-    matchScore: '99% Sweet Tooth Match 🍰',
-    isVeg: true
-  }
-];
 
 let currentIndex = 0;
 let likedDishes = [];
@@ -104,7 +37,7 @@ export function closeTasteMatchModal() {
 }
 
 function handleSwipe(action) {
-  const currentDish = DISH_CARDS[currentIndex];
+  const currentDish = TASTE_MATCH_DISHES[currentIndex];
   if (!currentDish) return;
 
   if (action === 'like' || action === 'superlike') {
@@ -122,7 +55,7 @@ function handleSwipe(action) {
 function renderTasteMatchView() {
   if (!modalOverlayEl) return;
 
-  const currentDish = DISH_CARDS[currentIndex];
+  const currentDish = TASTE_MATCH_DISHES[currentIndex];
   const isFinished = !currentDish;
 
   modalOverlayEl.innerHTML = `
@@ -244,15 +177,7 @@ function renderTasteMatchView() {
   // Add all matches to cart
   modalOverlayEl.querySelector('#match-add-all-btn')?.addEventListener('click', () => {
     likedDishes.forEach(d => {
-      addToCart({
-        id: d.id,
-        name: d.name,
-        price: d.price,
-        restaurant: d.restaurant,
-        restaurantId: 77,
-        image: d.image,
-        isVeg: d.isVeg
-      });
+      addToCart(tasteMatchItem(d), TASTE_MATCH_KITCHEN.id, TASTE_MATCH_KITCHEN.name);
     });
     sounds.playWinCoin();
     showToast(`Added ${likedDishes.length} matched dishes to Cart! 🛒`, '🎉');

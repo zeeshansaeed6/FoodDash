@@ -251,8 +251,8 @@ export function openVoiceAssistantModal(onNavigate) {
     try {
       const activeLoc = getActiveDeliveryLocation() || {};
       const res = await queryAiFoodConcierge(query, {
-        cityId: activeLoc.city || 'bangalore',
-        cityName: activeLoc.cityName || activeLoc.city || 'Bangalore',
+        cityId: activeLoc.cityId || 'bangalore',
+        cityName: activeLoc.cityName || 'Bangalore',
         area: activeLoc.area || ''
       });
 
