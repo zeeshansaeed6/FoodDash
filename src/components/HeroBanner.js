@@ -1,6 +1,8 @@
 // ============================================================
 // Hero: a thali you order from. Each plate opens that kind of food.
 // ============================================================
+import { decodeText } from '../motion/decodeText.js';
+
 const PLATES = [
   { category: 'biryani', label: 'Biryani', image: 'biryani', x: 50, y: 50, size: 37 },
   { category: 'pizza', label: 'Pizza', image: 'pizza', x: 50, y: 18, size: 27 },
@@ -27,7 +29,7 @@ export function renderHeroBanner({ onSearch, onCategory }) {
   section.innerHTML = `
     <div class="container hero__grid">
       <div>
-        <h1 class="hero__title">${mealQuestion()}</h1>
+        <h1 class="hero__title"></h1>
         <p class="hero__subtitle">Pick a plate, or search for the dish you have in mind.</p>
         <form class="hero__search-bar" role="search">
           <input type="search" class="hero__search-input" id="hero-search-input" placeholder="Biryani, dosa, a restaurant" aria-label="Search dishes and restaurants" autocomplete="off" />
@@ -45,6 +47,8 @@ export function renderHeroBanner({ onSearch, onCategory }) {
       </div>
     </div>
   `;
+
+  decodeText(section.querySelector('.hero__title'), mealQuestion());
 
   section.querySelector('.hero__search-bar').addEventListener('submit', (e) => {
     e.preventDefault();

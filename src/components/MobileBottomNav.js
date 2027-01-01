@@ -4,6 +4,7 @@
 import { getCartCount, onCartChange } from './CartState.js';
 import { openOrderHistoryModal } from './OrderHistoryModal.js';
 import { icon } from '../utils/icons.js';
+import { rolling } from '../motion/rollingNumber.js';
 
 export function createMobileBottomNav(onNavigate, onToggleCart) {
   const nav = document.createElement('nav');
@@ -31,7 +32,7 @@ export function createMobileBottomNav(onNavigate, onToggleCart) {
   function updateBadge() {
     const count = getCartCount();
     const badge = nav.querySelector('#mob-cart-badge');
-    badge.textContent = count;
+    badge.innerHTML = rolling('mob-cart', count);
     badge.style.display = count > 0 ? '' : 'none';
   }
 

@@ -2,8 +2,11 @@
 // FoodDash Theme & Template Style Engine
 // ============================================================
 import { sounds } from './audio.js';
+import { inkWipe } from '../motion/inkWipe.js';
 
 const THEME_KEY = 'fooddash_theme';
+const LIGHT_THEME_KEY = 'fooddash_light_theme'; // the one to go back to from dark
+const DARK_THEME = 'raat';
 const TEMPLATE_KEY = 'fooddash_template_style';
 
 export const THEMES = [
@@ -37,12 +40,23 @@ export function getTemplateStyle() {
   return currentTemplate;
 }
 
-export function setTheme(themeId) {
+// The new colours spread out from `source`, the button that was pressed
+export function setTheme(themeId, source) {
+  if (themeId === currentTheme) return;
   currentTheme = themeId;
   localStorage.setItem(THEME_KEY, themeId);
-  applyThemeToDOM();
+  if (themeId !== DARK_THEME) localStorage.setItem(LIGHT_THEME_KEY, themeId);
   sounds.playPop();
-  listeners.forEach(fn => fn({ theme: currentTheme, template: currentTemplate }));
+  inkWipe(source, () => {
+    applyThemeToDOM();
+    listeners.forEach(fn => fn({ theme: currentTheme, template: currentTemplate }));
+  });
+}
+
+export const isDark = () => currentTheme === DARK_THEME;
+
+export function toggleDark(source) {
+  setTheme(isDark() ? savedOr(LIGHT_THEME_KEY, THEMES.filter(t => t.id !== DARK_THEME)) : DARK_THEME, source);
 }
 
 export function setTemplateStyle(templateId) {

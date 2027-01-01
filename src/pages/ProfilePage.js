@@ -3,16 +3,20 @@
 // ============================================================
 import { getCurrentUser, updateUserProfile, saveUserAddress, deleteUserAddress, saveUserSettings, fetchUserReservations, cancelTableReservation } from '../api/client.js';
 import { openLoginModal } from '../components/LoginModal.js';
-import { getActiveLocation } from '../components/LocationModal.js';
+import { deliverToAddress, getActiveLocation } from '../components/LocationModal.js';
 import { showToast } from '../components/Toast.js';
 import { getDashCoins } from '../components/CartState.js';
 import { esc } from '../utils/escapeHtml.js';
-import { addressLine } from '../utils/savedAddress.js';
+import { addressLine, inSavedOrder, saveAddressOrder } from '../utils/savedAddress.js';
 import { avatarFor } from '../utils/avatar.js';
 import { withoutEmoji } from '../utils/text.js';
 import { statusBadge } from '../utils/orderStatus.js';
 import { tabsHtml } from '../utils/tabs.js';
 import { icon } from '../utils/icons.js';
+import { rolling } from '../motion/rollingNumber.js';
+import { dragHandle, enableDragSort } from '../motion/dragSort.js';
+import { enableSwipe, swipeRowHtml } from '../motion/swipeRow.js';
+import { collapseRow } from '../motion/collapse.js';
 
 const TABS = { profile: 'Your details', reservations: 'Table bookings', addresses: 'Addresses', preferences: 'Preferences' };
 
@@ -48,7 +52,7 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
           <h1>${esc(user.name)}</h1>
           <p>${esc(user.email || user.phone || '')}</p>
         </div>
-        <p class="portal__figure"><strong>${getDashCoins()}</strong> DashCoins</p>
+        <p class="portal__figure"><strong>${rolling('profile-coins', getDashCoins())}</strong> DashCoins</p>
       </header>
       <nav class="tabs" id="profile-tabs" aria-label="Account"></nav>
       <div class="portal__body portal__body--narrow" id="profile-page-content"></div>
@@ -91,17 +95,28 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
   }
 
   function renderAddresses() {
-    const addresses = user.addresses || [];
+    const addresses = inSavedOrder(user.addresses);
     content.innerHTML = `
-      ${addresses.length === 0 ? '<p>Save an address and pick it whenever you order.</p>' : addresses.map(addr => `
-        <div class="row">
-          <div>
-            <b>${esc(addr.label)}</b>
-            <small>${esc(addressLine(addr))}</small>
+      ${addresses.length === 0 ? '<p>Save an address and pick it whenever you order.</p>' : ''}
+      ${addresses.length > 1 ? '<p>Drag the one you use most to the top. It comes first when you choose where to deliver.</p>' : ''}
+      <div class="address-list">${addresses.map(addr => swipeRowHtml({
+        attributes: `data-id="${esc(addr.id)}"`,
+        actions: [
+          { id: 'deliver', label: 'Deliver here', iconName: 'map-pin' },
+          { id: 'delete', label: 'Delete', iconName: 'trash', tone: 'is-danger' }
+        ],
+        content: `
+          <div class="row">
+            ${addresses.length > 1 ? dragHandle(addr.label) : ''}
+            <div>
+              <b>${esc(addr.label)}</b>
+              <small>${esc(addressLine(addr))}</small>
+            </div>
+            <button class="btn btn-outline btn-sm" data-act="deliver" aria-label="Deliver to ${esc(addr.label)}">Deliver here</button>
+            <button class="btn btn-ghost btn-sm btn-delete-address" data-act="delete" aria-label="Delete ${esc(addr.label)}">Delete</button>
           </div>
-          <button class="btn btn-ghost btn-sm btn-delete-address" data-id="${esc(addr.id)}" aria-label="Delete ${esc(addr.label)}">Delete</button>
-        </div>
-      `).join('')}
+        `
+      })).join('')}</div>
 
       <form id="new-addr-form" class="login-modal__form portal__form">
         <h2>Add an address</h2>
@@ -131,12 +146,33 @@ export function renderProfilePage(container, onNavigate, initialTab = 'profile')
       showToast(res.success ? 'Address saved' : res.message || 'The address wasn’t saved. Try again.', res.success ? 'check' : 'warning');
       if (res.success) reload();
     });
-    content.querySelectorAll('.btn-delete-address').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Delete this address?')) return;
-      const res = await deleteUserAddress(btn.dataset.id);
-      showToast(res.success ? 'Address deleted' : res.message || 'The address wasn’t deleted. Try again.', res.success ? 'check' : 'warning');
-      if (res.success) reload();
-    }));
+
+    const list = content.querySelector('.address-list');
+    enableDragSort(list, { onSort: (rows) => saveAddressOrder(rows.map(row => row.dataset.id)) });
+
+    [...list.children].forEach(row => {
+      const act = async (action) => {
+        if (action === 'deliver') {
+          row.closeSwipe();
+          deliverToAddress(addresses.find(addr => String(addr.id) === row.dataset.id));
+          return;
+        }
+        if (!confirm('Delete this address?')) {
+          row.closeSwipe();
+          return;
+        }
+        const res = await deleteUserAddress(row.dataset.id);
+        showToast(res.success ? 'Address deleted' : res.message || 'The address wasn’t deleted. Try again.', res.success ? 'check' : 'warning');
+        if (!res.success) {
+          row.closeSwipe();
+          return;
+        }
+        await collapseRow(row);
+        reload();
+      };
+      enableSwipe(row, act);
+      row.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', () => act(btn.dataset.act)));
+    });
   }
 
   async function renderBookings() {

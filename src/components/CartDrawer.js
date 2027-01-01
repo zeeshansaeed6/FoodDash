@@ -24,6 +24,10 @@ import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
 import { PROMOS, calculateBill, checkPromo } from '../../shared/pricing.js';
 import { icon } from '../utils/icons.js';
+import { avatarStack } from '../utils/avatar.js';
+import { rolling } from '../motion/rollingNumber.js';
+import { enableSwipe, swipeRowHtml } from '../motion/swipeRow.js';
+import { collapseRow } from '../motion/collapse.js';
 
 const INSTRUCTIONS = ['Leave at door', 'Avoid calling', 'Do not ring bell', 'Leave with security', 'Call before arrival'];
 const DELIVERY_SLOTS = ['Today: 7:30 PM - 8:00 PM', 'Today: 8:30 PM - 9:00 PM', 'Tomorrow: 1:00 PM - 1:30 PM', 'Tomorrow: 8:00 PM - 8:30 PM'];
@@ -150,8 +154,8 @@ function renderDrawerContent(onGoHome) {
       item.participant && `For ${item.participant}`
     ].filter(Boolean);
 
-    return `
-      <div class="cart-drawer__item" data-key="${esc(itemKey)}">
+    const content = `
+      <div class="cart-drawer__item">
         <img src="${esc(foodImg)}" data-food="${esc(item.name)}" alt="" />
         <div>
           <div class="cart-drawer__item-name">
@@ -164,13 +168,14 @@ function renderDrawerContent(onGoHome) {
         <div class="cart-drawer__item-side">
           <div class="stepper">
             <button data-action="decrease" data-key="${esc(itemKey)}" aria-label="One less ${esc(item.name)}">${icon('minus')}</button>
-            <span>${esc(item.qty)}</span>
+            <span>${rolling(`qty-${itemKey}`, item.qty)}</span>
             <button data-action="increase" data-key="${esc(itemKey)}" aria-label="One more ${esc(item.name)}">${icon('plus')}</button>
           </div>
-          <div class="cart-drawer__item-total">₹${price * item.qty}</div>
+          <div class="cart-drawer__item-total">${rolling(`line-${itemKey}`, `₹${price * item.qty}`)}</div>
         </div>
       </div>
     `;
+    return swipeRowHtml({ content, attributes: `data-key="${esc(itemKey)}"`, actions: [{ id: 'remove', label: 'Remove', iconName: 'trash', tone: 'is-danger' }] });
   }).join('');
 
   const chip = (group, value, label, isActive) => `<button class="cart-chip ${isActive ? 'active' : ''}" data-${group}="${value}" aria-pressed="${isActive}">${label}</button>`;
@@ -193,7 +198,8 @@ function renderDrawerContent(onGoHome) {
         <div class="cart-drawer__items">${itemsHtml}</div>
         <p class="cart-drawer__nutrition">About ${macros.calories} kcal, with ${macros.protein} g protein, ${macros.carbs} g carbs and ${macros.fats} g fat.</p>
         ${group ? `
-          <button class="btn btn-outline btn-sm" id="cart-group-modal-btn" style="margin-top: var(--sp-3);">${icon('users')} ${esc(group.roomName)}: split the bill between ${group.participants.length}</button>
+          ${avatarStack(group.participants)}
+          <button class="btn btn-outline btn-sm" id="cart-group-modal-btn">${icon('users')} ${esc(group.roomName)}: split the bill between ${group.participants.length}</button>
         ` : `
           <button class="btn btn-outline btn-sm" id="cart-start-group-btn" style="margin-top: var(--sp-3);">${icon('users')} Make it a group order</button>
         `}
@@ -260,22 +266,22 @@ function renderDrawerContent(onGoHome) {
 
       <section class="cart-section" style="border-bottom: none;">
         <h3 class="cart-section__title">Bill</h3>
-        ${billRow('Dishes', `₹${total}`)}
+        ${billRow('Dishes', rolling('bill-dishes', `₹${total}`))}
         ${billRow('Delivery', deliveryFee === 0 ? 'Free' : `₹${deliveryFee}`)}
         ${speedFee > 0 ? billRow('Priority delivery', `₹${speedFee}`) : ''}
         ${speedFee < 0 ? billRow('No rush', `−₹${Math.abs(speedFee)}`, 'discount') : ''}
         ${isGiftPackaging ? billRow('Gift wrap', '₹15') : ''}
         ${billRow('Platform fee', `₹${platformFee}`)}
-        ${billRow('GST and restaurant charges', `₹${tax}`)}
+        ${billRow('GST and restaurant charges', rolling('bill-tax', `₹${tax}`))}
         ${tipAmount > 0 ? billRow('Tip', `₹${tipAmount}`) : ''}
         ${discount > 0 ? billRow(`Coupon ${esc(appliedCouponCode)}`, `−₹${discount}`, 'discount') : ''}
         ${coinsDiscount > 0 ? billRow('DashCoins', `−₹${coinsDiscount}`, 'discount') : ''}
-        ${billRow('To pay', `₹${grandTotal}`, 'total')}
+        ${billRow('To pay', rolling('bill-total', `₹${grandTotal}`), 'total')}
       </section>
     </div>
 
     <div class="cart-drawer__footer">
-      <button class="cart-drawer__checkout-btn" id="proceed-to-pay-btn">Go to payment, ₹${grandTotal}</button>
+      <button class="cart-drawer__checkout-btn" id="proceed-to-pay-btn"><span>Go to payment, ${rolling('pay-total', `₹${grandTotal}`)}</span></button>
     </div>
   `;
 
@@ -394,25 +400,30 @@ function renderDrawerContent(onGoHome) {
   // Action Buttons (Increase, Decrease, and Delete)
   drawerEl.querySelectorAll('[data-action]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const key = btn.dataset.key;
-      const action = btn.dataset.action;
+      const { key, action } = btn.dataset;
+      const isLast = action === 'decrease' && findItem(key)?.qty === 1;
 
-      if (action === 'increase') {
-        updateItemQty(key, 1);
+      if (action === 'delete' || isLast) removeRow(key);
+      else {
+        updateItemQty(key, action === 'increase' ? 1 : -1);
         sounds.playPop();
-      } else if (action === 'decrease') {
-        updateItemQty(key, -1);
-        sounds.playPop();
-      } else if (action === 'delete') {
-        const item = cart.items.find(i => (i.customKey || i.id.toString()) === key.toString());
-        if (item) {
-          updateItemQty(key, -999);
-          sounds.playPop();
-          showToast(`Removed ${item.name} from cart`, 'trash');
-        }
       }
     });
   });
+
+  const rows = drawerEl.querySelectorAll('.swipe');
+  const findItem = (key) => cart.items.find(i => (i.customKey || i.id.toString()) === key);
+
+  async function removeRow(key) {
+    const item = findItem(key);
+    if (!item) return;
+    sounds.playPop();
+    await collapseRow([...rows].find(row => row.dataset.key === key));
+    updateItemQty(key, -item.qty);
+    showToast(`Removed ${item.name} from cart`, 'trash');
+  }
+
+  rows.forEach(row => enableSwipe(row, () => removeRow(row.dataset.key)));
 
   // Proceed to Payment Portal
   drawerEl.querySelector('#proceed-to-pay-btn')?.addEventListener('click', async () => {

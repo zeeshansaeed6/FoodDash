@@ -2,6 +2,7 @@
 // Cart bar that stays within reach while you browse
 // ============================================================
 import { getCartCount, getCartTotal, onCartChange } from './CartState.js';
+import { rolling } from '../motion/rollingNumber.js';
 
 export function createFloatingCartBar(onOpenCart) {
   const bar = document.createElement('button');
@@ -14,7 +15,7 @@ export function createFloatingCartBar(onOpenCart) {
     if (count === 0) return;
 
     bar.innerHTML = `
-      <span>${count} ${count === 1 ? 'item' : 'items'}, <b>₹${getCartTotal()}</b></span>
+      <span>${rolling('bar-count', count)} ${count === 1 ? 'item' : 'items'}, <b>${rolling('bar-total', `₹${getCartTotal()}`)}</b></span>
       <span class="floating-cart-bar__action">View cart</span>
     `;
   }

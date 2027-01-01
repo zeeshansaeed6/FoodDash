@@ -7,7 +7,7 @@ import { mountPinMap } from '../utils/map.js';
 import { locate, nameSpot } from '../utils/places.js';
 import { esc } from '../utils/escapeHtml.js';
 import { activeLocation, setActiveLocation } from '../utils/activeLocation.js';
-import { addressLine } from '../utils/savedAddress.js';
+import { addressLine, inSavedOrder } from '../utils/savedAddress.js';
 import { dialogHtml } from '../utils/dialog.js';
 import { icon } from '../utils/icons.js';
 
@@ -20,6 +20,22 @@ let showSavedAddresses = () => {};
 
 const GPS_LABEL = `${icon('crosshair')} Use my location`;
 const CITIES = [['all', 'All cities'], ['bangalore', 'Bangalore'], ['mumbai', 'Mumbai'], ['delhi', 'Delhi NCR'], ['hyderabad', 'Hyderabad'], ['pune', 'Pune'], ['chennai', 'Chennai'], ['kolkata', 'Kolkata']];
+
+function setLocation(loc) {
+  setActiveLocation(loc);
+  if (onLocationChangeCb) onLocationChangeCb(activeLocation);
+  showToast(`Delivering to ${loc.fullTitle}`, 'map-pin');
+  closeLocationModal();
+}
+
+export function deliverToAddress(addr) {
+  setLocation({
+    cityId: addr.city.toLowerCase().replace(/\s+/g, '_'),
+    cityName: addr.city,
+    area: addr.area,
+    fullTitle: addressLine(addr)
+  });
+}
 
 export function createLocationModal(onChange) {
   onLocationChangeCb = onChange;
@@ -215,13 +231,6 @@ export function createLocationModal(onChange) {
     });
   }
 
-  function setLocation(loc) {
-    setActiveLocation(loc);
-    if (onLocationChangeCb) onLocationChangeCb(activeLocation);
-    showToast(`Delivering to ${loc.fullTitle}`, 'map-pin');
-    closeLocationModal();
-  }
-
   // Live location search input
   searchInput.addEventListener('input', () => {
     clearTimeout(searchDebounce);
@@ -266,7 +275,7 @@ export function createLocationModal(onChange) {
   });
 
   showSavedAddresses = () => {
-    const addresses = getCurrentUser()?.addresses || [];
+    const addresses = inSavedOrder(getCurrentUser()?.addresses);
     const list = overlay.querySelector('#saved-addresses');
     list.hidden = addresses.length === 0;
     list.innerHTML = addresses.map((addr, i) => `
@@ -279,13 +288,7 @@ export function createLocationModal(onChange) {
       </button>
     `).join('');
     list.querySelectorAll('.location-item').forEach(item => item.addEventListener('click', () => {
-      const addr = addresses[item.dataset.index];
-      setLocation({
-        cityId: addr.city.toLowerCase().replace(/\s+/g, '_'),
-        cityName: addr.city,
-        area: addr.area,
-        fullTitle: addressLine(addr)
-      });
+      deliverToAddress(addresses[item.dataset.index]);
     }));
   };
 

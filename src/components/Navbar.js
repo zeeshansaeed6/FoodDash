@@ -18,6 +18,8 @@ import { showToast } from './Toast.js';
 import { esc } from '../utils/escapeHtml.js';
 import { avatarFor } from '../utils/avatar.js';
 import { icon } from '../utils/icons.js';
+import { isDark, onThemeChange, toggleDark } from '../utils/theme.js';
+import { rolling } from '../motion/rollingNumber.js';
 import { getFoodImage, getRestaurantCoverImage } from '../utils/foodImages.js';
 
 const EXPLORE = [
@@ -71,6 +73,8 @@ export function renderNavbar(onCartClick, onNavigate) {
           <div class="search-dropdown" id="nav-search-dropdown"></div>
         </div>
 
+        <button class="icon-btn navbar__theme" id="nav-theme-btn">${icon('sun')}${icon('moon')}</button>
+
         <div class="navbar__actions">
           <button class="btn btn-outline btn-sm" id="nav-install-app-btn" ${deferredInstall ? '' : 'hidden'} style="${deferredInstall ? '' : 'display: none;'}">Install app</button>
 
@@ -81,7 +85,7 @@ export function renderNavbar(onCartClick, onNavigate) {
             </div>
           </div>
 
-          <button class="btn btn-ghost navbar__coins" id="nav-coins-btn" aria-label="DashCoins, open the daily spin">${icon('coin')} <span id="nav-coins-val">${getDashCoins()}</span></button>
+          <button class="btn btn-ghost navbar__coins" id="nav-coins-btn" aria-label="DashCoins, open the daily spin">${icon('coin')} <span id="nav-coins-val">${rolling('nav-coins', getDashCoins())}</span></button>
 
           <button class="btn btn-outline navbar__cart-btn" id="nav-cart-btn" aria-label="Open cart">
             ${icon('basket')} <span id="nav-cart-text">Cart</span> <b id="nav-cart-badge"></b>
@@ -104,6 +108,7 @@ export function renderNavbar(onCartClick, onNavigate) {
 
     bindEvents();
     updateBadge();
+    updateThemeButton();
   }
 
   function setMenuOpen(button, isOpen) {
@@ -123,6 +128,7 @@ export function renderNavbar(onCartClick, onNavigate) {
     });
     nav.querySelector('#nav-location').addEventListener('click', openLocationModal);
     nav.querySelector('#nav-voice-btn').addEventListener('click', () => openVoiceAssistantModal(onNavigate));
+    nav.querySelector('#nav-theme-btn').addEventListener('click', (e) => toggleDark(e.currentTarget));
     nav.querySelector('#nav-coins-btn').addEventListener('click', openSpinWheelModal);
     nav.querySelector('#nav-cart-btn').addEventListener('click', onCartClick);
     nav.querySelector('#nav-login-btn')?.addEventListener('click', openLoginModal);
@@ -168,8 +174,14 @@ export function renderNavbar(onCartClick, onNavigate) {
 
   const updateBadge = () => {
     const count = getCartCount();
-    nav.querySelector('#nav-cart-badge').textContent = count || '';
+    nav.querySelector('#nav-cart-badge').innerHTML = count ? rolling('nav-cart', count) : '';
     nav.querySelector('#nav-cart-btn').classList.toggle('has-items', count > 0);
+  };
+
+  const updateThemeButton = () => {
+    const button = nav.querySelector('#nav-theme-btn');
+    button.classList.toggle('is-dark', isDark());
+    button.setAttribute('aria-label', isDark() ? 'Switch to light colours' : 'Switch to dark colours');
   };
 
   document.addEventListener('click', (e) => {
@@ -187,8 +199,9 @@ export function renderNavbar(onCartClick, onNavigate) {
 
   onCartChange(updateBadge);
   onCoinsChange((coins) => {
-    nav.querySelector('#nav-coins-val').textContent = coins;
+    nav.querySelector('#nav-coins-val').innerHTML = rolling('nav-coins', coins);
   });
+  onThemeChange(updateThemeButton);
   onAuthChange(() => render());
 
   render();

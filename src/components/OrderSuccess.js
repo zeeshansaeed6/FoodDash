@@ -5,6 +5,7 @@ import { openLiveTracking } from './LiveTrackingModal.js';
 import { sounds } from '../utils/audio.js';
 import { esc } from '../utils/escapeHtml.js';
 import { icon } from '../utils/icons.js';
+import { drawnCheck } from '../motion/drawnCheck.js';
 
 const STEPS = ['Order placed', 'Kitchen cooks it', 'Rider picks it up', 'At your door'];
 
@@ -16,6 +17,7 @@ export function showOrderSuccess(onGoHome, order) {
   overlay.id = 'order-success';
   overlay.innerHTML = `
     <div class="order-success" role="dialog" aria-label="Order placed">
+      ${drawnCheck()}
       <h2 class="order-success__title">Your food is on its way to the stove</h2>
       <p class="order-success__subtitle">
         ${order.restaurantName ? `${esc(order.restaurantName)} has your order.` : 'The kitchen has your order.'}
