@@ -166,7 +166,7 @@ function renderPaymentPortal() {
       const txnId = intentRes.transactionId || `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const user = getCurrentUser();
-    const activeLoc = getActiveDeliveryLocation() || { lat: 12.9352, lng: 77.6245, fullTitle: 'Doorstep' };
+    const activeLoc = getActiveDeliveryLocation();
     const orderPayload = {
       ...currentOrderData,
       userId: user?.id,
@@ -177,12 +177,7 @@ function renderPaymentPortal() {
       changeRequested: selectedMethod === 'cod' ? changeDenom : undefined,
       transactionId: txnId,
       paymentStatus: selectedMethod === 'cod' ? 'PENDING_ON_DELIVERY' : 'PAID',
-      deliveryAddress: currentOrderData.deliveryAddress || activeLoc.fullTitle || 'Current Location',
-      customerLocation: {
-        lat: activeLoc.lat || 12.9352,
-        lng: activeLoc.lng || 77.6245,
-        address: currentOrderData.deliveryAddress || activeLoc.fullTitle || 'Delivery Doorstep'
-      }
+      deliveryAddress: currentOrderData.deliveryAddress || activeLoc.fullTitle || 'Current Location'
     };
 
       const res = await placeOrder(orderPayload);

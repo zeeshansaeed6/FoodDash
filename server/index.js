@@ -17,6 +17,8 @@ import aiRoutes from './routes/ai.js';
 import paymentRoutes from './routes/payments.js';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
+import { db } from './db.js';
+import { simulateTrip } from './trip.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -90,6 +92,8 @@ app.use((err, req, res, next) => {
 });
 
 // WebSockets Logic
+const TRIP_TICKS = 36;
+
 io.on('connection', (socket) => {
   console.log(`[Socket.io] Client connected: ${socket.id}`);
 
@@ -98,34 +102,16 @@ io.on('connection', (socket) => {
     socket.join(orderId);
     console.log(`[Socket.io] ${socket.id} joined room ${orderId}`);
 
-    // Start a mock simulation loop for this order
-    let distance = 3.5;
-    let eta = 15;
+    const order = db.getOrderById(orderId);
+    if (!order) return;
+
+    // There is no live GPS yet, so the rider's trip is simulated
+    let tick = 0;
     const simInterval = setInterval(() => {
-      if (distance <= 0) {
-        clearInterval(simInterval);
-        io.to(orderId).emit('driver_location_update', {
-          status: 'delivered',
-          distanceRemainingKm: 0,
-          etaMins: 0,
-          speedKmh: 0,
-          lat: 12.9279,
-          lng: 77.6271
-        });
-        return;
-      }
-      
-      distance -= 0.1;
-      eta = Math.max(1, Math.floor(distance * 4));
-      
-      io.to(orderId).emit('driver_location_update', {
-        status: distance < 0.5 ? 'arriving' : 'on_the_way',
-        distanceRemainingKm: distance.toFixed(1),
-        etaMins: eta,
-        speedKmh: Math.floor(Math.random() * 20) + 20, // 20-40 km/h
-        lat: 12.9352 - (3.5 - distance) * 0.002,
-        lng: 77.6245 + (3.5 - distance) * 0.001
-      });
+      tick += 1;
+      const position = simulateTrip(order, tick / TRIP_TICKS);
+      if (position.status === 'delivered') clearInterval(simInterval);
+      io.to(orderId).emit('driver_location_update', position);
     }, 3000);
 
     socket.on('disconnect', () => {

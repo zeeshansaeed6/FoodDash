@@ -10,7 +10,6 @@ import { openThemeModal } from './ThemeModal.js';
 import { openVoiceAssistantModal } from './VoiceAssistantModal.js';
 import { open3DFoodInspectorModal } from './ThreeDFoodInspectorModal.js';
 import { openFoodReelsModal } from './FoodReelsModal.js';
-import { openGoogleMapsKeyModal } from '../utils/googleMaps.js';
 import { openFitMealPlannerModal } from './FitMealPlannerModal.js';
 import { openMysteryBoxModal } from './MysteryBoxModal.js';
 import { openTasteMatchModal } from './TasteMatchModal.js';
@@ -44,7 +43,6 @@ export function renderNavbar(onCartClick, onNavigate) {
     { id: 'menu-addresses', icon: 'house', title: 'Addresses', open: () => onNavigate('profile', 'addresses') },
     { id: 'menu-settings', icon: 'gear', title: 'Food preferences', open: () => onNavigate('profile', 'preferences') },
     { id: 'menu-change-loc', icon: 'map-pin', title: 'Change city', open: () => openLocationModal() },
-    { id: 'menu-gmaps', icon: 'map-trifold', title: 'Google Maps settings', open: () => openGoogleMapsKeyModal() },
     { id: 'menu-theme', icon: 'palette', title: 'Appearance', open: () => openThemeModal() },
     { id: 'menu-logout', icon: 'sign-out', title: 'Sign out', open: async () => {
       await logoutUser();

@@ -18,7 +18,7 @@ import { openPaymentPortal } from './PaymentModal.js';
 import { openGroupOrderModal } from './GroupOrderModal.js';
 import { getCurrentUser } from '../api/client.js';
 import { openLoginModal } from './LoginModal.js';
-import { loadGoogleMapsApi } from '../utils/googleMaps.js';
+import { findPlace, locate } from '../utils/places.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
@@ -425,65 +425,26 @@ function renderDrawerContent(onGoHome) {
     }
 
     const checkoutBtn = drawerEl.querySelector('#proceed-to-pay-btn');
-    const loc = getActiveDeliveryLocation() || { lat: 12.9352, lng: 77.6245, fullTitle: 'Bangalore' };
+    const loc = getActiveDeliveryLocation();
     const originalBtnText = checkoutBtn.innerHTML;
     checkoutBtn.innerHTML = 'Finding the kitchen';
     checkoutBtn.disabled = true;
 
-    // Use Google Maps Places API to find a real nearby outlet
-    let realRestLoc = null;
-    try {
-      const maps = await loadGoogleMapsApi();
-      if (maps && maps.places && maps.places.PlacesService) {
-        const dummyDiv = document.createElement('div');
-        const service = new maps.places.PlacesService(dummyDiv);
-        
-        const request = {
-          location: new maps.LatLng(loc.lat, loc.lng),
-          radius: '6000', // 6km search radius
-          query: cart.restaurantName
-        };
-
-        const getPlace = () => new Promise(resolve => {
-           service.textSearch(request, (results, status) => {
-             if (status === maps.places.PlacesServiceStatus.OK && results.length > 0) {
-               resolve(results[0]);
-             } else {
-               resolve(null);
-             }
-           });
-        });
-
-        const place = await getPlace();
-        if (place && place.geometry && place.geometry.location) {
-          realRestLoc = {
-            lat: place.geometry.location.lat(),
-            lng: place.geometry.location.lng(),
-            address: place.formatted_address || place.name
-          };
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to fetch Places API:', e);
-    }
+    const customerSpot = await locate(loc);
+    // The branch closest to the customer. If the map doesn't know it, a spot about 2 km away stands in.
+    const kitchenSpot = customerSpot && (
+      await findPlace(cart.restaurantName.replace(/\s*\(.*\)/, ''), { near: customerSpot }) ||
+      { lat: customerSpot.lat + 0.015, lng: customerSpot.lng + 0.012 }
+    );
 
     checkoutBtn.innerHTML = originalBtnText;
     checkoutBtn.disabled = false;
 
-    // Fallback: simulate a logical nearby location (~2km) if API key fails
-    if (!realRestLoc) {
-       realRestLoc = {
-         lat: loc.lat + 0.015,
-         lng: loc.lng + 0.012,
-         address: `${cart.restaurantName} (Nearest Outlet)`
-       };
-    }
-
     const orderPayload = {
       restaurantId: cart.restaurantId,
       restaurantName: cart.restaurantName,
-      restaurantLocation: realRestLoc,
-      customerLocation: { lat: loc.lat, lng: loc.lng, address: loc.fullTitle },
+      restaurantLocation: kitchenSpot,
+      customerLocation: { ...customerSpot, address: loc.fullTitle },
       cityId: cart.cityId,
       cityName: cart.cityName,
       area: cart.area,

@@ -86,7 +86,7 @@ Whether you're exploring the menu in fully interactive 3D, rolling the mystery d
 
 - **Express.js API Layer:** Secure, robust REST endpoints for handling everything from auth to geocoding.
 - **JWT Security:** Bearer token authorization, bcrypt hashing, and simulated OTP verification.
-- **Location Engine:** Integrated with Google Maps for multi-city search and live restaurant distances.
+- **Location Engine:** Maps from [OpenFreeMap](https://openfreemap.org/), free and without an API key. Place names come from OpenStreetMap.
 
 </details>
 
@@ -132,7 +132,7 @@ graph TD
 - **Framework:** `Vite` + `Vanilla ES6+ JavaScript`
 - **Styling:** Custom `Vanilla CSS3` (Glassmorphism, CSS Grid, Flexbox)
 - **3D Engine:** `Three.js (v0.185.1)`
-- **Maps API:** `@googlemaps/js-api-loader`
+- **Maps API:** `maplibre-gl` with [OpenFreeMap](https://openfreemap.org/) tiles
 - **Real-Time:** `socket.io-client`
 
 ### 📱 Frontend (Mobile)
@@ -205,7 +205,6 @@ FOOD_DELIVERY/
 ### 1️⃣ Prerequisites
 - **Node.js** (v18 or higher)
 - **npm** or **yarn**
-- **Google Maps API Key** (Required for location tracking features)
 
 ### 2️⃣ Installation & Setup
 
@@ -228,7 +227,6 @@ PORT=5000
 JWT_SECRET=
 # Optional: turns on Google sign-in (an OAuth "Web application" client ID from Google Cloud)
 GOOGLE_CLIENT_ID=
-VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
 ```
 
 ### 4️⃣ Boot Up the Platform

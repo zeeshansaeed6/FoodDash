@@ -176,7 +176,7 @@ main { padding-top: var(--nav-h); min-height: 100vh; }
 .hours__axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--fs-xs); color: var(--clr-text-secondary); }
 
 .trip { display: grid; grid-template-columns: 1.5fr 1fr; gap: var(--sp-8); }
-.trip #gmaps-driver-nav-container { min-height: 380px; border-radius: var(--radius-lg); }
+.trip .map { height: 380px; border-radius: var(--radius-lg); }
 .trip__details { display: flex; flex-direction: column; gap: var(--sp-4); }
 .trip__details .btn-lg { margin-top: auto; }
 
