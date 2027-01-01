@@ -6,6 +6,7 @@ import { openCustomizationModal } from './CustomizationModal.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
 import { icon } from '../utils/icons.js';
+import { rolling } from '../motion/rollingNumber.js';
 
 export function renderMenuItemCard(item, { id: restaurantId, name: restaurantName, isOutletOpen }) {
   const unavailable = !isOutletOpen ? 'Closed' : item.isSoldOut ? 'Sold out' : '';
@@ -45,7 +46,7 @@ export function renderMenuItemCard(item, { id: restaurantId, name: restaurantNam
       control.innerHTML = `
         <div class="menu-item__qty-controls">
           <button class="menu-item__qty-btn" data-action="remove" aria-label="Remove one ${esc(item.name)}">${icon('minus')}</button>
-          <span class="menu-item__qty-value">${qty}</span>
+          <span class="menu-item__qty-value">${rolling(`menu-${item.id}`, qty)}</span>
           <button class="menu-item__qty-btn" data-action="add-more" ${unavailable ? 'disabled' : ''} aria-label="Add one more ${esc(item.name)}">${icon('plus')}</button>
         </div>
       `;

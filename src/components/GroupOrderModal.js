@@ -16,6 +16,8 @@ import { getCurrentUser } from '../api/client.js';
 import { esc } from '../utils/escapeHtml.js';
 import { dialogHtml } from '../utils/dialog.js';
 import { icon } from '../utils/icons.js';
+import { avatarStack } from '../utils/avatar.js';
+import { rolling } from '../motion/rollingNumber.js';
 
 let modalOverlayEl = null;
 
@@ -140,6 +142,7 @@ function renderGroupOrderView() {
     closeId: 'group-close-btn',
     width: 560,
     body: `
+      ${avatarStack(session.participants)}
       <form class="coupon-form" id="group-add-member-form" style="margin: 0;">
         <input type="text" id="group-new-member-name" placeholder="Add someone by name" aria-label="Name" class="login-modal__input" autocomplete="off" style="text-transform: none;" />
         <button class="btn btn-outline" id="group-add-member-btn">Add</button>
@@ -160,7 +163,7 @@ function renderGroupOrderView() {
               <small>${info.items.length ? esc(info.items.map(it => `${it.qty} × ${it.name}`).join(', ')) : 'Nothing picked yet'}</small>
               ${!isEqual && info.shareOfFees > 0 ? `<small>Includes ₹${info.shareOfFees} of tax and fees</small>` : ''}
             </div>
-            <strong>₹${info.totalDue}</strong>
+            <strong>${rolling(`owes-${name}`, `₹${info.totalDue}`)}</strong>
           </div>
         `).join('')}
       </div>

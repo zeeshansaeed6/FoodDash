@@ -9,6 +9,7 @@ import { esc } from '../utils/escapeHtml.js';
 import { dialogHtml } from '../utils/dialog.js';
 import { statusLabel } from '../utils/orderStatus.js';
 import { icon } from '../utils/icons.js';
+import { rolling } from '../motion/rollingNumber.js';
 
 let trackingModalEl = null;
 let currentOrderId = null;
@@ -18,7 +19,9 @@ let deliveryMap = null;
 // The steps the server sends, in our words
 const STEP_LABELS = ['Order placed', 'Kitchen cooks it', 'Rider picks it up', 'At your door'];
 
-const etaText = (mins) => mins > 0 ? `${mins} min away` : 'It’s here';
+const etaText = (mins) => rolling('track-eta', mins > 0 ? `${mins} min away` : 'It’s here');
+const distanceText = (km) => rolling('track-distance', `${km} km`);
+const speedText = (kmh) => rolling('track-speed', `${kmh} km/h`);
 
 export function initLiveTrackingModal() {
   trackingModalEl = document.createElement('div');
@@ -73,8 +76,8 @@ async function renderLiveTracking() {
 
       <dl class="facts facts--3">
         <div><dt>Status</dt><dd id="track-status-badge">${esc(statusLabel(data.status))}</dd></div>
-        <div><dt>Distance left</dt><dd id="track-distance-text">${esc(data.distanceRemainingKm ?? 0)} km</dd></div>
-        <div><dt>Rider speed</dt><dd id="track-speed-text">${esc(data.speedKmh ?? 0)} km/h</dd></div>
+        <div><dt>Distance left</dt><dd id="track-distance-text">${distanceText(data.distanceRemainingKm ?? 0)}</dd></div>
+        <div><dt>Rider speed</dt><dd id="track-speed-text">${speedText(data.speedKmh ?? 0)}</dd></div>
       </dl>
 
       ${driver ? `
@@ -122,9 +125,9 @@ function onRiderMoved(updated) {
   const etaEl = trackingModalEl.querySelector('#track-eta');
   if (!updated || !etaEl) return;
 
-  etaEl.textContent = etaText(updated.etaMins);
-  trackingModalEl.querySelector('#track-distance-text').textContent = `${updated.distanceRemainingKm} km`;
-  trackingModalEl.querySelector('#track-speed-text').textContent = `${updated.speedKmh} km/h`;
+  etaEl.innerHTML = etaText(updated.etaMins);
+  trackingModalEl.querySelector('#track-distance-text').innerHTML = distanceText(updated.distanceRemainingKm);
+  trackingModalEl.querySelector('#track-speed-text').innerHTML = speedText(updated.speedKmh);
   trackingModalEl.querySelector('#track-status-badge').textContent = statusLabel(updated.status);
 
   deliveryMap?.moveRider(updated);

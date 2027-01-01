@@ -23,9 +23,19 @@ export function initThemeModal() {
 
   onThemeChange(() => {
     if (modalOverlayEl.classList.contains('active')) {
-      renderThemeView();
+      markCurrent();
     }
   });
+}
+
+// Updates the ticks in place, so the dialog isn't rebuilt while the colours change
+function markCurrent() {
+  const mark = (selector, isCurrent) => modalOverlayEl.querySelectorAll(selector).forEach(card => {
+    card.classList.toggle('active', isCurrent(card));
+    card.setAttribute('aria-pressed', isCurrent(card));
+  });
+  mark('.theme-palette-card', card => card.dataset.themeId === getTheme());
+  mark('.template-style-card', card => card.dataset.tplId === getTemplateStyle());
 }
 
 export function openThemeModal() {
@@ -59,7 +69,7 @@ function renderThemeView() {
           <button class="theme-palette-card ${theme.id === currentTheme ? 'active' : ''}" data-theme-id="${theme.id}" aria-pressed="${theme.id === currentTheme}">
             <span class="theme-swatch" style="background: ${theme.ground};"><i style="background: ${theme.ink};"></i></span>
             <span><b>${theme.name}</b><small>${theme.desc}</small></span>
-            ${theme.id === currentTheme ? icon('check') : ''}
+            ${icon('check')}
           </button>
         `).join('')}
       </div>
@@ -82,18 +92,14 @@ function renderThemeView() {
   // Palette Click
   modalOverlayEl.querySelectorAll('.theme-palette-card').forEach(card => {
     card.addEventListener('click', () => {
-      const themeId = card.dataset.themeId;
-      setTheme(themeId);
-      renderThemeView();
+      setTheme(card.dataset.themeId, card.querySelector('.theme-swatch'));
     });
   });
 
   // Template Click
   modalOverlayEl.querySelectorAll('.template-style-card').forEach(card => {
     card.addEventListener('click', () => {
-      const tplId = card.dataset.tplId;
-      setTemplateStyle(tplId);
-      renderThemeView();
+      setTemplateStyle(card.dataset.tplId);
     });
   });
 }

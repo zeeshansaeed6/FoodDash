@@ -20,6 +20,7 @@ import { openFitMealPlannerModal } from '../components/FitMealPlannerModal.js';
 import { showToast } from '../components/Toast.js';
 import { offerText } from '../utils/text.js';
 import { icon } from '../utils/icons.js';
+import { decodeText } from '../motion/decodeText.js';
 import { esc } from '../utils/escapeHtml.js';
 
 const OFFERS = ['WELCOME50', 'TASTY20', 'PARTY40', 'FLAT100']
@@ -42,6 +43,7 @@ export function renderHomePage(container, onNavigate) {
   let activeCollection = null;
   let filterState = { filters: [], sort: 'relevance', dietPreference: 'all' };
   let latestRequest = 0;
+  let listTitle = '';
 
   const categoriesSection = renderCategorySlider(pickCategory);
 
@@ -155,7 +157,10 @@ export function renderHomePage(container, onNavigate) {
     const loc = getActiveLocation();
     const categoryName = categories.find(c => c.id === activeCategory)?.name;
 
-    titleEl.textContent = categoryName ? `${categoryName} in ${loc.cityName}` : `Restaurants in ${loc.cityName}`;
+    const title = `${categoryName || 'Restaurants'} in ${loc.cityName}`;
+    if (!titleEl.textContent) titleEl.textContent = title;
+    else if (title !== listTitle) decodeText(titleEl, title);
+    listTitle = title;
     countEl.textContent = 'Finding kitchens near you';
     if (!grid.children.length) {
       grid.innerHTML = '<div class="restaurant-card skeleton" style="height: 320px;"></div>'.repeat(3);

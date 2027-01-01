@@ -69,7 +69,6 @@ main { padding-top: var(--nav-h); min-height: 100vh; }
 .collection-card.active { color: var(--clr-text); border-color: var(--clr-accent); }
 
 /* ---------- Reels ---------- */
-.reels { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-4); }
 .reel { position: relative; aspect-ratio: 9 / 15; overflow: hidden; border-radius: var(--radius-lg); background: var(--clr-surface); text-align: left; }
 .reel img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.5s var(--ease-out); }
 .reel:hover img { scale: 1.05; }
@@ -188,7 +187,6 @@ main { padding-top: var(--nav-h); min-height: 100vh; }
   .menu-nav { top: var(--nav-h); z-index: 20; display: flex; gap: var(--sp-5); overflow-x: auto; margin-bottom: var(--sp-6); background: var(--clr-bg); border-bottom: 1px solid var(--clr-border); scrollbar-width: none; }
   .menu-nav__item { width: auto; flex-shrink: 0; padding: 6px 0; border-left: none; border-bottom: 4px solid transparent; }
   .helpers__grid { grid-template-columns: 1fr; gap: var(--sp-6); }
-  .reels { grid-template-columns: repeat(5, 200px); overflow-x: auto; margin-inline: calc(-1 * var(--sp-8)); padding-inline: var(--sp-8); scrollbar-width: none; }
 }
 
 @media (max-width: 768px) {
@@ -201,7 +199,6 @@ main { padding-top: var(--nav-h); min-height: 100vh; }
   .category-pill img { width: 76px; height: 76px; }
   .offers { display: flex; overflow-x: auto; margin-inline: calc(-1 * var(--sp-4)); padding-inline: var(--sp-4); scrollbar-width: none; }
   .offer-card { flex: 0 0 70vw; }
-  .reels { grid-template-columns: repeat(5, 42vw); margin-inline: calc(-1 * var(--sp-4)); padding-inline: var(--sp-4); }
   .restaurant-hero { grid-template-columns: 1fr; }
   .restaurant-hero__image { order: -1; min-height: 0; height: 200px; }
   .restaurant-hero__text { padding: 0 var(--sp-4) var(--sp-6); }

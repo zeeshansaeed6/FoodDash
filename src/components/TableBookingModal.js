@@ -9,6 +9,7 @@ import { esc } from '../utils/escapeHtml.js';
 import { dialogHtml } from '../utils/dialog.js';
 import { withoutEmoji } from '../utils/text.js';
 import { icon } from '../utils/icons.js';
+import { drawnCheck } from '../motion/drawnCheck.js';
 
 const LUNCH = ['12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM'];
 const DINNER = ['6:30 PM', '7:00 PM', '7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM', '9:30 PM', '10:00 PM'];
@@ -133,7 +134,7 @@ function renderModal() {
     title: 'Your table is booked',
     closeId: 'tb-close-btn',
     width: 560,
-    body: renderConfirmedPass(lastReservation),
+    body: drawnCheck() + renderConfirmedPass(lastReservation),
     footer: '<button type="button" class="btn btn-primary btn-lg" id="tb-done-btn">Done</button>'
   } : {
     title: STEPS[currentStep],
