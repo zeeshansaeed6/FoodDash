@@ -13,13 +13,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@googlemaps/js-api-loader": "^2.1.1",
     "bcryptjs": "^2.4.3",
     "concurrently": "^9.1.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "maplibre-gl": "^6.23.1",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3"
   },

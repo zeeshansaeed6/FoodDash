@@ -3,7 +3,8 @@
 // ============================================================
 import { showToast } from './Toast.js';
 import { getCurrentUser, getPopularCities, searchLocations } from '../api/client.js';
-import { mountInteractivePinDropper } from '../utils/googleMaps.js';
+import { mountPinMap } from '../utils/map.js';
+import { locate, nameSpot } from '../utils/places.js';
 import { esc } from '../utils/escapeHtml.js';
 import { activeLocation, setActiveLocation } from '../utils/activeLocation.js';
 import { addressLine } from '../utils/savedAddress.js';
@@ -41,7 +42,10 @@ export function createLocationModal(onChange) {
         <button class="btn btn-outline btn-sm" id="toggle-map-pin-btn" aria-expanded="false">${icon('map-trifold')} <span>Choose on the map</span></button>
       </div>
 
-      <div id="pindrop-map-wrapper" hidden></div>
+      <div class="map-picker" id="map-picker" hidden>
+        <div id="pin-map"></div>
+        <button class="btn btn-primary" id="use-pin-btn" disabled>Deliver to the pin</button>
+      </div>
 
       <div id="saved-addresses" hidden></div>
 
@@ -65,42 +69,42 @@ export function createLocationModal(onChange) {
   const resultsList = overlay.querySelector('#location-list');
   const gpsBtn = overlay.querySelector('#gps-detect-btn');
   const toggleMapBtn = overlay.querySelector('#toggle-map-pin-btn');
-  const mapWrapper = overlay.querySelector('#pindrop-map-wrapper');
+  const mapPicker = overlay.querySelector('#map-picker');
+  const usePinBtn = overlay.querySelector('#use-pin-btn');
   let searchDebounce;
 
-  // Mount Pin Dropper
-  let pinDropperMap = null;
-  let pinDebounce;
-  const mountMap = () => mountInteractivePinDropper(mapWrapper, {
-    initialPos: { lat: activeLocation.lat || 12.9716, lng: activeLocation.lng || 77.5946, address: activeLocation.fullTitle },
-    onPinChange: (coords) => {
-      activeLocation.lat = coords.lat;
-      activeLocation.lng = coords.lng;
-      clearTimeout(pinDebounce);
-      pinDebounce = setTimeout(() => nameTheSpot(coords), 500);
-    }
-  }).then(res => {
-    if (res && res.map) pinDropperMap = res.map;
-  });
+  let pinMap = null;
+  let isMapLoading = false;
 
-  async function nameTheSpot({ lat, lng }) {
-    try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-      const { address } = await res.json();
-      if (!address) return;
-      const city = address.city || address.state_district || address.town || 'Nearby';
-      const area = address.suburb || address.neighbourhood || address.road || city;
-      Object.assign(activeLocation, { area, cityName: city, fullTitle: `${area}, ${city}` });
-    } catch (e) {
-      console.warn('Could not name this spot:', e);
+  async function showPinMap() {
+    if (isMapLoading) return;
+    isMapLoading = true;
+    const spot = await locate(activeLocation) || { lat: 12.9716, lng: 77.5946 };
+    if (pinMap) {
+      pinMap.goTo(spot);
+    } else {
+      pinMap = await mountPinMap(overlay.querySelector('#pin-map'), spot);
+      usePinBtn.disabled = !pinMap;
     }
+    isMapLoading = false;
   }
 
   toggleMapBtn.addEventListener('click', () => {
-    mapWrapper.hidden = !mapWrapper.hidden;
-    toggleMapBtn.querySelector('span').textContent = mapWrapper.hidden ? 'Choose on the map' : 'Hide the map';
-    toggleMapBtn.setAttribute('aria-expanded', !mapWrapper.hidden);
-    if (!mapWrapper.hidden && !mapWrapper.children.length) mountMap();
+    mapPicker.hidden = !mapPicker.hidden;
+    toggleMapBtn.querySelector('span').textContent = mapPicker.hidden ? 'Choose on the map' : 'Hide the map';
+    toggleMapBtn.setAttribute('aria-expanded', !mapPicker.hidden);
+    if (!mapPicker.hidden) showPinMap();
+  });
+
+  usePinBtn.addEventListener('click', async () => {
+    const spot = pinMap.getSpot();
+    usePinBtn.disabled = true;
+    usePinBtn.textContent = 'Looking up this spot';
+    const place = await nameSpot(spot);
+    usePinBtn.disabled = false;
+    usePinBtn.textContent = 'Deliver to the pin';
+    // Without a name we still know the city they had chosen
+    setLocation(place || { ...activeLocation, ...spot, area: '', fullTitle: `Pin on the map, ${activeLocation.cityName}` });
   });
 
   // Real-Time GPS Geolocation & Reverse Geocoding
@@ -108,42 +112,11 @@ export function createLocationModal(onChange) {
     gpsBtn.disabled = true;
     gpsBtn.innerHTML = `${icon('crosshair')} Finding you`;
 
-    const handleSuccess = async (latitude, longitude) => {
-      activeLocation.lat = latitude;
-      activeLocation.lng = longitude;
-
-      if (pinDropperMap && pinDropperMap.panTo) {
-        pinDropperMap.panTo({ lat: latitude, lng: longitude });
-      } else if (window._activeLeafletPinDropperMap) {
-        window._activeLeafletPinDropperMap.panTo([latitude, longitude]);
-      }
-
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`);
-        const data = await res.json();
-        const city = data.address.city || data.address.state_district || data.address.town || data.address.village || 'My Location';
-        const area = data.address.suburb || data.address.neighbourhood || data.address.road || city;
-        const fullTitle = `${area}, ${city}`;
-
-        activeLocation.cityId = city.toLowerCase().replace(/\s+/g, '_');
-        activeLocation.cityName = city;
-        activeLocation.area = area;
-        activeLocation.fullTitle = fullTitle;
-
-        showToast(`Delivering to ${fullTitle}`, 'map-pin');
-      } catch (e) {
-        const fallbackTitle = 'Your current location';
-        activeLocation.cityId = 'gps_loc';
-        activeLocation.cityName = 'Current Location';
-        activeLocation.area = '';
-        activeLocation.fullTitle = fallbackTitle;
-        showToast('Delivering to your current location', 'map-pin');
-      } finally {
-        gpsBtn.disabled = false;
-        gpsBtn.innerHTML = GPS_LABEL;
-        closeLocationModal();
-        if (onLocationChangeCb) onLocationChangeCb(activeLocation);
-      }
+    const handleSuccess = async (lat, lng) => {
+      const place = await nameSpot({ lat, lng });
+      gpsBtn.disabled = false;
+      gpsBtn.innerHTML = GPS_LABEL;
+      setLocation(place || { cityId: 'gps_loc', cityName: 'Current Location', area: '', fullTitle: 'Your current location', lat, lng });
     };
 
     const handleError = () => {

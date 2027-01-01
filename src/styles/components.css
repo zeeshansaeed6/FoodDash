@@ -560,9 +560,19 @@ progress::-moz-progress-bar { background: var(--clr-primary); }
 .location-item__desc { font-size: var(--fs-sm); color: var(--clr-text-secondary); }
 
 /* ---------- Maps ---------- */
-.map-marker { display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; font-size: 1.1rem; }
-.map-centre-pin { position: absolute; left: 50%; top: 50%; translate: -50% -92%; z-index: 1000; font-size: 2.6rem; line-height: 0; color: var(--haldi); pointer-events: none; }
-.map-centre-pin .icon { stroke: #34123f; stroke-width: 8; }
+.map { position: relative; height: 260px; overflow: hidden; border-radius: var(--radius-md); background: var(--clr-surface); }
+.map__canvas { height: 100%; }
+.map .maplibregl-map { font: inherit; }
+.map .maplibregl-ctrl-attrib { font-size: 11px; line-height: 1.4; color: #333; }
+.map .maplibregl-ctrl-attrib a { color: #333; }
+.map-picker:not([hidden]) { display: grid; gap: var(--sp-3); }
+/* The same three colours in every theme, because the map itself doesn't change */
+.map-marker { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; font-size: 1.1rem; color: #fff; }
+.map-marker--restaurant { background: #c3232c; }
+.map-marker--home { background: #15753f; }
+.map-marker--rider { width: 44px; height: 44px; z-index: 1; background: #ffc526; color: #34123f; border-color: #34123f; font-size: 1.4rem; }
+.map-centre-pin { position: absolute; left: 50%; top: 50%; translate: -50% -92%; font-size: 2.6rem; line-height: 0; color: #c3232c; pointer-events: none; }
+.map-centre-pin .icon { stroke: #fff; stroke-width: 8; }
 .map-message { height: 100%; display: grid; place-items: center; margin: 0; padding: var(--sp-6); text-align: center; }
 
 /* ---------- Taste match, mystery box, spin, turntable ---------- */

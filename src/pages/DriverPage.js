@@ -2,7 +2,7 @@
 // For riders: deliveries to pick up, the current trip, earnings
 // ============================================================
 import { showToast } from '../components/Toast.js';
-import { mountActiveGoogleMap } from '../utils/googleMaps.js';
+import { mountDeliveryMap } from '../utils/map.js';
 import {
   fetchRegisteredDrivers,
   updateDriverDutyStatus,
@@ -197,7 +197,7 @@ export async function renderDriverPage(container, onNavigate) {
     const phone = activeOrder.userPhone?.replace(/[^\d+]/g, '');
     pane.innerHTML = `
       <div class="trip">
-        <div id="gmaps-driver-nav-container"></div>
+        <div id="trip-map"></div>
         <div class="trip__details">
           <h2>${esc(activeOrder.userName || 'Customer')}</h2>
           <p>${esc(activeOrder.deliveryAddress || '')}</p>
@@ -214,13 +214,10 @@ export async function renderDriverPage(container, onNavigate) {
       </div>
     `;
 
-    const from = activeOrder.restaurantLocation || { lat: 12.9352, lng: 77.6245 };
-    const to = activeOrder.customerLocation || { lat: 12.9279, lng: 77.6271 };
-    mountActiveGoogleMap(pane.querySelector('#gmaps-driver-nav-container'), {
-      origin: { lat: from.lat, lng: from.lng, label: activeOrder.restaurantName || 'Restaurant' },
-      destination: { lat: to.lat, lng: to.lng, label: activeOrder.userName || 'Customer' },
-      driverPos: { lat: from.lat, lng: from.lng, label: currentDriver.name },
-      height: '380px'
+    mountDeliveryMap(pane.querySelector('#trip-map'), {
+      restaurant: { ...activeOrder.restaurantLocation, label: activeOrder.restaurantName || 'Restaurant' },
+      customer: { ...activeOrder.customerLocation, label: activeOrder.userName || 'Customer' },
+      rider: { ...activeOrder.restaurantLocation, label: currentDriver.name }
     });
 
     pane.querySelector('#btn-complete-delivery').addEventListener('click', async (e) => {
