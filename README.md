@@ -265,6 +265,6 @@ Found a bug or have an idea? [Open an issue](https://github.com/zeeshansaeed6/Fo
 
 ## Licence
 
-MIT.
+[MIT](LICENSE).
 
 Map data is from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
