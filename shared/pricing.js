@@ -62,9 +62,32 @@ export const PROMOS = [
   { code: 'SPIN50', title: '50% OFF up to ₹150', desc: 'Lucky Spin deal', discountPercent: 50, maxDiscount: 150, minOrder: 0 }
 ];
 
-export function checkPromo(code, itemTotal) {
+// Coupons that only the person who won them in the daily spin can use, once each
+export const PRIZE_PROMOS = [
+  { code: 'MEGA70', title: '70% OFF up to ₹250', discountPercent: 70, maxDiscount: 250, minOrder: 0 },
+  { code: 'FREESWEET', title: 'Free waffle or brownie', freeDish: /waffle|brownie/i, minOrder: 0 }
+];
+
+// The other spin prize: no delivery fee for a while. It needs no code at checkout.
+export const FREE_DELIVERY_PASS = 'VIPGOLD';
+export const FREE_DELIVERY_PASS_MS = 30 * 24 * 60 * 60 * 1000;
+
+// `prizes` is what the customer has won: { MEGA70: true, FREESWEET: true, VIPGOLD: <when it ends> }
+export const hasFreeDelivery = (prizes = {}) => (prizes[FREE_DELIVERY_PASS] || 0) > Date.now();
+
+// `items` are the dishes in the order, needed for a free-dish coupon
+export function checkPromo(code, itemTotal, { prizes = {}, items = [] } = {}) {
   const wanted = String(code || '').toUpperCase().trim();
-  const promo = PROMOS.find(p => p.code === wanted);
+  if (wanted === FREE_DELIVERY_PASS) {
+    return { success: false, message: hasFreeDelivery(prizes)
+      ? 'Your free delivery is already on this order. No code needed.'
+      : `${wanted} is a daily spin prize. Win it to get free delivery.` };
+  }
+  const prize = PRIZE_PROMOS.find(p => p.code === wanted);
+  if (prize && !prizes[wanted]) {
+    return { success: false, message: `${wanted} is a daily spin prize. Win it to use it.` };
+  }
+  const promo = prize || PROMOS.find(p => p.code === wanted);
   if (!promo) {
     return { success: false, message: `Invalid coupon code "${wanted}"` };
   }
@@ -74,7 +97,16 @@ export function checkPromo(code, itemTotal) {
       message: `Coupon "${wanted}" requires minimum cart value of ₹${promo.minOrder} (Add ₹${promo.minOrder - itemTotal} more)`
     };
   }
-  const discount = promo.discount ?? Math.min(promo.maxDiscount, Math.round(itemTotal * promo.discountPercent / 100));
+  let discount;
+  if (promo.freeDish) {
+    const free = items.filter(item => promo.freeDish.test(item.name)).map(item => item.price);
+    if (free.length === 0) {
+      return { success: false, message: `Add a waffle or brownie to use ${wanted}` };
+    }
+    discount = Math.min(...free);
+  } else {
+    discount = promo.discount ?? Math.min(promo.maxDiscount, Math.round(itemTotal * promo.discountPercent / 100));
+  }
   return { success: true, code: wanted, discount, message: `🎉 Coupon "${wanted}" applied! You saved ₹${discount}` };
 }
 
@@ -83,11 +115,11 @@ export const COINS_PER_RUPEE = 2;
 export const SPEED_FEES = { standard: 0, priority: 29, eco: -10 };
 
 // `coins` is the balance the customer wants to redeem from, or 0
-export function calculateBill({ itemTotal, deliverySpeed = 'standard', isGiftPackaging = false, tip = 0, couponCode = '', coins = 0 }) {
-  const promo = couponCode ? checkPromo(couponCode, itemTotal) : null;
+export function calculateBill({ itemTotal, deliverySpeed = 'standard', isGiftPackaging = false, tip = 0, couponCode = '', coins = 0, prizes = {}, items = [] }) {
+  const promo = couponCode ? checkPromo(couponCode, itemTotal, { prizes, items }) : null;
   const bill = {
     itemTotal,
-    deliveryFee: itemTotal > 199 ? 0 : 25,
+    deliveryFee: itemTotal > 199 || hasFreeDelivery(prizes) ? 0 : 25,
     speedFee: SPEED_FEES[deliverySpeed],
     giftFee: isGiftPackaging ? 15 : 0,
     tax: Math.round(itemTotal * 0.05),

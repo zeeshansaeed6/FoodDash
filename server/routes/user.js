@@ -7,6 +7,7 @@ import { db } from '../db.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { coinBalance } from '../pricing.js';
 import { SPIN_REWARDS, SPIN_COOLDOWN_MS } from '../../shared/spinRewards.js';
+import { PRIZE_PROMOS, FREE_DELIVERY_PASS, FREE_DELIVERY_PASS_MS } from '../../shared/pricing.js';
 
 const router = express.Router();
 
@@ -89,9 +90,12 @@ router.post('/spin', requireAuth, (req, res) => {
   const rewardIndex = crypto.randomInt(SPIN_REWARDS.length);
   const reward = SPIN_REWARDS[rewardIndex];
   const dashCoins = coinBalance(req.user) + (reward.type === 'coins' ? reward.amount : 0);
-  db.updateUser(req.user.id, { dashCoins, lastSpinAt: Date.now() });
+  const prizes = { ...req.user.prizes };
+  if (PRIZE_PROMOS.some(promo => promo.code === reward.code)) prizes[reward.code] = true;
+  if (reward.code === FREE_DELIVERY_PASS) prizes[reward.code] = Date.now() + FREE_DELIVERY_PASS_MS;
+  db.updateUser(req.user.id, { dashCoins, prizes, lastSpinAt: Date.now() });
 
-  res.json({ success: true, rewardIndex, dashCoins });
+  res.json({ success: true, rewardIndex, dashCoins, prizes });
 });
 
 export default router;

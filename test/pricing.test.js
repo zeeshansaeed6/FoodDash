@@ -4,6 +4,7 @@ import request from 'supertest';
 import { app } from '../server/index.js';
 import { getRestaurantsForLocation } from '../server/menus.js';
 import { calculateBill, checkPromo, priceCustomization } from '../shared/pricing.js';
+import { db } from '../server/db.js';
 import { SPIN_REWARDS, SPIN_COOLDOWN_MS } from '../shared/spinRewards.js';
 import { FITMEAL_PLANS, MYSTERY_TIERS, fitMealItem, mysteryBoxItem } from '../shared/specialItems.js';
 import { foodReels } from '../src/data/foodReelsData.js';
@@ -159,5 +160,37 @@ describe('DashCoins', () => {
 
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + SPIN_COOLDOWN_MS + 1000 });
     expect((await call('post', '/api/user/spin', token)).status).toBe(200);
+  });
+});
+
+describe('Spin prize coupons', () => {
+  const dessert = [{ name: 'Belgian Chocolate Waffle', price: 180 }, { name: 'Brownie Bomb Sundae', price: 210 }];
+
+  it('are refused to anyone who has not won them', async () => {
+    expect(checkPromo('MEGA70', 500).success).toBe(false);
+    expect(checkPromo('FREESWEET', 500, { items: dessert }).success).toBe(false);
+    expect((await order({ ...DISH, couponCode: 'MEGA70', grandTotal: 101 })).status).toBe(400);
+  });
+
+  it('take off what they promise', () => {
+    expect(checkPromo('mega70', 300, { prizes: { MEGA70: true } }).discount).toBe(210);
+    expect(checkPromo('MEGA70', 900, { prizes: { MEGA70: true } }).discount).toBe(250);
+    const won = { prizes: { FREESWEET: true } };
+    expect(checkPromo('FREESWEET', 390, { ...won, items: dessert }).discount).toBe(180);
+    expect(checkPromo('FREESWEET', 329, { ...won, items: [{ name: 'Biryani', price: 329 }] }).success).toBe(false);
+  });
+
+  it('give free delivery until the pass ends', () => {
+    expect(calculateBill({ itemTotal: 100, prizes: { VIPGOLD: Date.now() + 1000 } }).deliveryFee).toBe(0);
+    expect(calculateBill({ itemTotal: 100, prizes: { VIPGOLD: Date.now() - 1000 } }).deliveryFee).toBe(25);
+  });
+
+  it('work once, on the account that won them', async () => {
+    const me = (await call('get', '/api/auth/me', token)).body.user;
+    db.updateUser(me.id, { prizes: { MEGA70: true } });
+    // ₹329 + ₹16 tax + ₹6 platform fee − ₹230
+    const first = await order({ ...DISH, couponCode: 'MEGA70', grandTotal: 121 });
+    expect(first.body).toMatchObject({ success: true, prizes: {}, order: { bill: { couponDiscount: 230 } } });
+    expect((await order({ ...DISH, couponCode: 'MEGA70', grandTotal: 121 })).status).toBe(400);
   });
 });

@@ -115,7 +115,7 @@ export function priceOrder(user, order) {
   }
 
   if (couponCode) {
-    const promo = checkPromo(couponCode, priced.itemTotal);
+    const promo = checkPromo(couponCode, priced.itemTotal, { prizes: user.prizes, items: priced.items });
     if (!promo.success) return { error: promo.message };
   }
 
@@ -125,6 +125,8 @@ export function priceOrder(user, order) {
     isGiftPackaging: Boolean(isGiftPackaging),
     tip,
     couponCode,
+    prizes: user.prizes,
+    items: priced.items,
     coins: redeemCoins ? coinBalance(user) : 0
   });
   return { items: priced.items, restaurantName: priced.restaurantName, bill };

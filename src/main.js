@@ -27,7 +27,7 @@ import { renderDriverPage } from './pages/DriverPage.js';
 import { renderProfilePage } from './pages/ProfilePage.js';
 import { createMobileBottomNav } from './components/MobileBottomNav.js';
 import { checkSession, getCurrentUser, onAuthChange } from './api/client.js';
-import { setDashCoins } from './components/CartState.js';
+import { setDashCoins, setPrizes } from './components/CartState.js';
 import { activeLocation } from './utils/activeLocation.js';
 import { getLocalFoodPhoto } from './utils/foodImages.js';
 
@@ -192,6 +192,7 @@ async function init() {
   }
 
   setDashCoins(user.dashCoins);
+  setPrizes(user.prizes);
 
   // Render navbar
   const navbar = renderNavbar(toggleCartDrawer, navigate);

@@ -7,6 +7,7 @@ const GROUP_KEY = 'fooddash_group_session';
 
 let cart = loadCart();
 let dashCoins = 0; // The server holds the balance, see setDashCoins
+let prizes = {}; // Spin prizes, also held by the server
 let groupSession = loadGroupSession();
 let deliverySchedule = { mode: 'asap', date: 'Today', timeSlot: '25-35 mins (Express)' };
 let listeners = [];
@@ -33,6 +34,16 @@ export function getDashCoins() {
 
 export function setDashCoins(balance) {
   dashCoins = balance;
+  coinsListeners.forEach(fn => fn(dashCoins));
+}
+
+export function getPrizes() {
+  return prizes;
+}
+
+// Tells the same listeners as the coin balance, as both change what the cart shows
+export function setPrizes(won) {
+  prizes = won || {};
   coinsListeners.forEach(fn => fn(dashCoins));
 }
 
