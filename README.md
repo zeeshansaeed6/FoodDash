@@ -1,276 +1,270 @@
-<div align="center">
-  <img src="public/logo.jpg" alt="FoodDash Logo" width="200" height="200" style="border-radius: 50%; border: 4px solid #1572B6; box-shadow: 0 8px 16px rgba(0,0,0,0.4); margin-bottom: 20px;">
-  
-  <h1 style="font-size: 3.5em; font-weight: 800; margin: 0; color: #ff4b2b;">🚀 FoodDash</h1>
-  
-  <p style="font-size: 1.2em; color: #555;"><strong>The Next-Generation Full-Stack Food Delivery & Social Dining Ecosystem</strong></p>
+# FoodDash
 
-  <p>
-    <a href="https://github.com/zeeshansaeed6/FoodDash"><img src="https://img.shields.io/badge/version-1.0.0--stable-blue.svg?style=for-the-badge&logo=appveyor" alt="Version"></a>
-    <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-green.svg?style=for-the-badge" alt="License"></a>
-    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-Express-339933.svg?style=for-the-badge&logo=nodedotjs" alt="Node.js"></a>
-    <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-Build%20Tool-646CFF.svg?style=for-the-badge&logo=vite" alt="Vite"></a>
-    <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-3D-black.svg?style=for-the-badge&logo=three.js" alt="Three.js"></a>
-  </p>
-  
-  <p><i>Redefining digital food delivery with immersive 3D rendering, AI dining intelligence, and real-time social experiences.</i></p>
-</div>
+A food delivery app with three sides: customers order food or book a table, restaurants run their kitchen, and riders pick up and deliver. It has group orders with bill splitting, live order tracking on a map, and a few playful ways to decide what to eat.
 
-<br />
+It's a full-stack demo. Accounts, orders, prices and bookings are handled by a real server, but [no money moves and no rider is on the road](#what-is-simulated).
 
-<div align="center">
-  <img src="fooddash_linkedin_showcase.png" alt="FoodDash Preview" style="border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.5); width: 100%; max-width: 850px; border: 1px solid #333;">
-</div>
+![The FoodDash home page, with a plate of dishes to pick from](docs/screenshots/home.jpg)
 
-<br />
+| Dark mode | Live tracking |
+|---|---|
+| ![The home page in dark colours](docs/screenshots/dark.jpg) | ![An order on its way, with the rider on a map](docs/screenshots/tracking.jpg) |
 
----
-
-## 📖 Table of Contents
-- [🎯 Why FoodDash?](#-why-fooddash)
-- [✨ Core Features](#-core-features)
-- [🏛️ System Architecture](#️-system-architecture)
-- [🛠️ Tech Stack & Tools](#️-tech-stack--tools)
-- [🎨 Design System](#-design-system)
-- [🔌 API Reference](#-api-reference)
-- [📂 Codebase Structure](#-codebase-structure)
-- [🚀 Getting Started](#-getting-started)
-- [🤝 Contribute to FoodDash](#-contribute-to-fooddash)
-
----
-
-## 🎯 Why FoodDash?
-
-Traditional food delivery apps are flat, transactional, and lack engagement. **FoodDash** brings excitement back to ordering food by blending **e-commerce with social media features, gamification, and WebGL 3D graphics**. 
-
-Whether you're exploring the menu in fully interactive 3D, rolling the mystery discount wheel, or splitting a bill dynamically with friends, FoodDash turns a simple order into an experience.
-
----
-
-## ✨ Core Features
-
-<details open>
-<summary><b>🎨 Glassmorphism UI & Aesthetic Excellence</b></summary>
-<br>
-
-- **Curated Dark Theme:** Deep, immersive UI with tailored HSL accents and sleek typography.
-- **Micro-Animations:** Fluid transitions, hover states, and dynamic elements powered by vanilla CSS.
-- **Dynamic Cart Drawer:** Fully persistent sliding cart with live subtotal, tax calculation, and delivery fee adjustments.
-- **Social Food Reels:** Instagram-style stories component (`FoodStoriesBar`, `FoodReelsModal`) for discovering trending dishes.
-
-</details>
-
-<details>
-<summary><b>🧠 AI-Powered Dining Intelligence</b></summary>
-<br>
-
-- **FitMeal Planner:** Inputs your macro/calorie goals and automatically recommends meals that fit your diet.
-- **AI Craving Engine:** Select your mood (e.g., "Cozy", "Spicy", "Comfort"), and our smart flavor profiler finds your perfect match.
-- **Voice Assistant:** Hands-free voice ordering using native Web Speech APIs.
-
-</details>
-
-<details>
-<summary><b>🎮 Immersive 3D & WebGL Gamification</b></summary>
-<br>
-
-- **Three.js Food Inspector:** Rotate, zoom, and inspect your food in real-time 3D before ordering.
-- **Ambient Particle Physics:** Floating 3D particle system giving the app an alive, dynamic feel.
-- **Gamified Discounts:** Spin-the-wheel and Mystery Box systems to unlock exclusive promo codes.
-
-</details>
-
-<details>
-<summary><b>🌐 Full-Stack Node.js Architecture</b></summary>
-<br>
-
-- **Express.js API Layer:** Secure, robust REST endpoints for handling everything from auth to geocoding.
-- **JWT Security:** Bearer token authorization, bcrypt hashing, and simulated OTP verification.
-- **Location Engine:** Maps from [OpenFreeMap](https://openfreemap.org/), free and without an API key. Place names come from OpenStreetMap.
-
-</details>
-
-<details>
-<summary><b>🍽️ Multi-Sided Marketplace Tools</b></summary>
-<br>
-
-- **Table Reservations:** Multi-step party size and seating time picker.
-- **Group Checkout:** Shared cart room generation for seamless split-bill group orders.
-- **Merchant & Rider Dashboards:** Dedicated portals for restaurant owners and delivery drivers to manage live orders and availability.
-
-</details>
-
----
-
-## 🏛️ System Architecture
-
-FoodDash uses a decoupled Client-Server architecture designed for scale and high performance.
-
-```mermaid
-graph TD
-    A[Client Tier: Vite + Vanilla JS + CSS3] -->|HTTP / REST API| B[API Gateway / Express Server]
-    A -->|Three.js Canvas| G[3D Food Inspector & Particle Engine]
-    A -->|Web Speech API| H[AI Voice Assistant Engine]
-    
-    subgraph "Backend Services (Node.js & Express.js)"
-        B --> C[Auth & JWT Security Service]
-        B --> D[Location & Maps Engine]
-        B --> E[Restaurant Catalog API]
-        B --> F[Order Processing & Real-time State]
-    end
-    
-    subgraph "Data Storage"
-        C & D & E & F --> J[(File-Backed Relational DB)]
-    end
-```
-
----
-
-## 🛠️ Tech Stack & Tools
-
-### 🌐 Frontend (Web)
-- **Framework:** `Vite` + `Vanilla ES6+ JavaScript`
-- **Styling:** Custom `Vanilla CSS3` (Glassmorphism, CSS Grid, Flexbox)
-- **3D Engine:** `Three.js (v0.185.1)`
-- **Maps API:** `maplibre-gl` with [OpenFreeMap](https://openfreemap.org/) tiles
-- **Real-Time:** `socket.io-client`
-
-### 📱 Frontend (Mobile)
-- **Framework:** `React Native`
-- **Toolchain:** `Expo` (Fast deployment via Expo Go)
-
-### ⚙️ Backend (API Server)
-- **Runtime:** `Node.js`
-- **Framework:** `Express.js (v4.21)`
-- **Security:** `jsonwebtoken` (Auth), `bcryptjs` (Hashing), `cors`
-- **Database:** JSON File-Backed Store (Designed for seamless MongoDB/Prisma Migration)
-- **Real-Time Engine:** `socket.io`
-
-### 🛠 DevOps & Testing
-- **Development Engine:** `concurrently` (runs Vite & Express simultaneously)
-- **Testing Suite:** `vitest`, `supertest`, `jsdom`
-
----
-
-## 🎨 Design System
-
-FoodDash uses a bespoke, ultra-modern Glassmorphism design language tailored for dark mode displays. 
-
-- **Primary Accent:** `<span style="color:#ff4b2b;">#FF4B2B (Spicy Orange)</span>`
-- **Secondary Accent:** `<span style="color:#ff416c;">#FF416C (Neon Pink)</span>`
-- **Background Layering:** Multiple gradients utilizing `#121212` and `#1a1a2e`.
-- **Glass Effects:** Backdrop-filter blurring with `rgba(255, 255, 255, 0.05)` borders for premium depth.
-- **Typography:** Sleek system-native san-serif fonts optimized for high-DPI screens.
-
----
-
-## 🔌 API Reference
-
-The backend Express server offers clean, RESTful endpoints. *(Requires valid JWT token for protected routes)*
-
-| Endpoint | Method | Description |
+| Home on a phone | A restaurant | The cart |
 |---|---|---|
-| `/api/auth/login` | `POST` | Authenticates user and returns JWT token |
-| `/api/auth/register` | `POST` | Registers a new user with bcrypt hashed password |
-| `/api/restaurants` | `GET` | Fetches a list of available restaurants based on location |
-| `/api/orders` | `POST` | Submits a new order and triggers state machine |
-| `/api/orders/:id` | `GET` | Retrieves real-time status of an order |
+| ![Home page on a phone](docs/screenshots/phone-home.jpg) | ![Restaurant page on a phone](docs/screenshots/phone-menu.jpg) | ![Cart on a phone](docs/screenshots/phone-cart.jpg) |
 
----
+## Contents
 
-## 📂 Codebase Structure
+- [Run it](#run-it)
+- [What you can do](#what-you-can-do)
+- [What is simulated](#what-is-simulated)
+- [Tech stack](#tech-stack)
+- [How it fits together](#how-it-fits-together)
+- [Project structure](#project-structure)
+- [API](#api)
+- [Design and motion](#design-and-motion)
+- [Tests](#tests)
+- [Deploy](#deploy)
+- [Phone app](#phone-app)
+- [Contributing](#contributing)
 
-```text
-FOOD_DELIVERY/
-├── public/                 # Static assets (images, icons, manifest.json)
-├── server/                 # Express backend source code
-│   ├── routes/             # Modular API endpoints
-│   ├── db_data.json        # Database simulator
-│   └── index.js            # Main Node.js server
-├── src/                    # Frontend source code
-│   ├── api/                # Axios/Fetch API wrappers
-│   ├── components/         # 30+ Reusable UI components
-│   ├── pages/              # Main application views
-│   ├── styles/             # Modular CSS stylesheets
-│   ├── utils/              # Three.js logic & utility scripts
-│   └── main.js             # Vite application entry point
-├── test/                   # Unit & API testing suite
-└── index.html              # Main HTML document template
-```
+## Run it
 
----
-
-## 🚀 Getting Started
-
-### 1️⃣ Prerequisites
-- **Node.js** (v18 or higher)
-- **npm** or **yarn**
-
-### 2️⃣ Installation & Setup
+You need [Node.js](https://nodejs.org/) 24.15 or newer, or 22.22.2 or newer if you're on version 22.
 
 ```bash
-# Clone the repository
 git clone https://github.com/zeeshansaeed6/FoodDash.git
-
-# Navigate to directory
 cd FoodDash
-
-# Install all dependencies
 npm install
-```
-
-### 3️⃣ Environment Variables
-Create a `.env` file in the root directory:
-```env
-PORT=5000
-# Any long random text. Create one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-JWT_SECRET=
-# Optional: turns on Google sign-in (an OAuth "Web application" client ID from Google Cloud)
-GOOGLE_CLIENT_ID=
-```
-
-### 4️⃣ Boot Up the Platform
-Start the frontend dev server and the backend API concurrently:
-```bash
 npm run dev
 ```
 
-> **🎉 Success!** The frontend will be live at `http://localhost:5173` and the API at `http://localhost:5000`.
+Then open one of these:
 
-`npm run dev` runs the server in **demo mode**: phone OTPs are shown on screen, and any signed-in user can manage the sample restaurants and riders. `npm start` (production) turns this off, so people sign in with email or Google and manage only the restaurants and rider profiles they registered.
+| Who | Address |
+|---|---|
+| Customer | http://localhost:5173 |
+| Restaurant | http://localhost:5173/#partner |
+| Rider | http://localhost:5173/#rider |
 
-### 5️⃣ Mobile App (Expo Go)
-To experience FoodDash on your phone via the React Native wrapper:
-```bash
-cd mobile-wrapper
-npm install
-npx expo start
+The API runs on http://localhost:5000.
+
+### Settings
+
+The app runs without any settings. To change them, create a `.env` file in the project folder:
+
+```env
+# Keeps people signed in when the server restarts. Use any long random text, for example from:
+# node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_SECRET=
+
+# Optional. Turns on Google sign-in: an OAuth "Web application" client ID from Google Cloud
+GOOGLE_CLIENT_ID=
 ```
-> Scan the generated QR code with the **Expo Go** app on your iOS or Android device.
 
----
+`PORT` changes the API port. Leave it at 5000 for `npm run dev`, because the dev server sends API calls there.
 
-## 🤝 Contribute to FoodDash
+Maps need no key.
 
-We welcome all contributions! Whether it's reporting a bug, suggesting a new feature, or submitting a pull request.
+### Where data is saved
 
-1. **Fork** the Project
-2. Create your Feature Branch: `git checkout -b feature/AmazingFeature`
-3. Commit your Changes: `git commit -m 'Add some AmazingFeature'`
-4. Push to the Branch: `git push origin feature/AmazingFeature`
-5. Open a **Pull Request**!
+Accounts and orders are saved in `server/db_data.json`, which is part of this repository. To keep your own data out of Git, save it somewhere else with `DB_FILE`. Set it in the terminal, because it isn't read from `.env`.
 
----
+macOS and Linux:
 
-## 📄 License
+```bash
+DB_FILE=../fooddash-data.json npm run dev
+```
 
-Distributed under the **MIT License**. See `LICENSE` for more information.
+Windows PowerShell:
 
----
+```powershell
+$env:DB_FILE = "../fooddash-data.json"; npm run dev
+```
 
-<div align="center">
-  <b>Developed with ❤️ to push the limits of modern web development.</b><br>
-  <i>For collaboration, contributions, or technical queries, please reach out via GitHub issues.</i>
-  <br><br>
-  <a href="#-fooddash">⬆️ Back to Top</a>
-</div>
+### Demo mode and production
+
+| | `npm run dev` (demo mode) | `npm start` (production) |
+|---|---|---|
+| Sign in | Email, a phone code shown on screen, or Google if you set it up | Email, or Google if you set it up |
+| Restaurants and riders | Anyone signed in can manage the sample ones | You manage only the ones you registered |
+
+`npm start` serves the built app, so run `npm run build` first.
+
+## What you can do
+
+**Order food**
+- Search by dish, restaurant or city, and filter and sort the results.
+- Choose size, style, dips, add-ons and notes for a dish.
+- Use coupons, DashCoins, tips, gift packing and scheduled delivery in the cart.
+- Follow the order on a map, with the minutes, distance and status updating live.
+- Save addresses, and drag the one you use most to the top.
+
+**Eat together**
+- Start a group order, add people, and split the bill by dish or equally.
+- Book a table: pick the date, time and table, and order dishes ahead.
+
+**Decide what to eat**
+- Reels: watch a dish, then add it to the cart.
+- Taste match: swipe through dishes.
+- Mystery box: set a budget and get a surprise.
+- Meal planner: plan by protein and calories.
+- Mood picker and voice search: say or choose what you feel like.
+- 3D dishes: turn a plate around before you order it.
+- Daily spin: win coins or a coupon.
+
+**Run a restaurant**
+- Register a kitchen, take orders and move them through cooking.
+- Add and remove dishes, and mark them as sold out.
+- Set cooking time and busy pricing, close the kitchen, and manage table bookings.
+- See sales, best sellers and busy hours, and download orders as a CSV file.
+
+**Ride**
+- Register as a rider, go on and off duty, and accept deliveries.
+- Confirm pick-up and delivery, and see what you've earned.
+
+## What is simulated
+
+- **Payments:** the payment screen and API are mock-ups. No card, UPI or wallet is charged.
+- **The rider on the map:** the trip is worked out from the restaurant to your address. There is no live GPS.
+- **Phone codes:** they're shown on screen in demo mode. No SMS is sent.
+- **Food suggestions:** voice search and the mood picker match words and tags. They don't use an AI model.
+- **Restaurants and menus:** sample data, for 13 cities and any other place you search for.
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Front end | JavaScript without a framework, [Vite](https://vite.dev/) 6, plain CSS |
+| Back end | [Express](https://expressjs.com/) 4 on Node.js |
+| Live updates | [Socket.IO](https://socket.io/) |
+| Maps | [MapLibre GL](https://maplibre.org/) with [OpenFreeMap](https://openfreemap.org/) tiles |
+| Place names and routes | [Nominatim](https://nominatim.org/) and [OSRM](https://project-osrm.org/), both with OpenStreetMap data |
+| Sign-in | JSON Web Tokens, bcrypt, Google sign-in |
+| Data | A JSON file |
+| Tests | Vitest, Supertest, jsdom |
+| Phone app | Expo and React Native, showing the website |
+
+## How it fits together
+
+```mermaid
+graph LR
+    A[Browser or phone app] -->|REST API| B[Express server]
+    A <-->|Socket.IO: live tracking| B
+    A -->|Map tiles, places, routes| C[OpenFreeMap, Nominatim, OSRM]
+    B --> D[(JSON file)]
+    E[shared/pricing.js] -.-> A
+    E -.-> B
+```
+
+The cart and the server use the same pricing rules from `shared/`. The cart uses them to show a price, and the server works the price out again when an order is placed. A changed price in the browser has no effect, and sold-out dishes and closed kitchens are refused.
+
+## Project structure
+
+```text
+FoodDash/
+├── index.html           Page the app starts from
+├── src/                 Front end
+│   ├── main.js          Starts the app and picks the page
+│   ├── pages/           Home, restaurant, search, profile, partner, rider
+│   ├── components/      Cart, dialogs, cards, navigation
+│   ├── motion/          Animations, one small file each
+│   ├── styles/          CSS
+│   ├── utils/           Maps, themes, icons and other helpers
+│   ├── api/             Calls to the server
+│   └── data/            Sample restaurants and reels
+├── server/              Back end
+│   ├── index.js         Starts the server and live tracking
+│   ├── routes/          API endpoints
+│   ├── db.js            Reads and saves the data, and holds the samples
+│   ├── pricing.js       Checks dishes and prices an order
+│   └── access.js        Who may manage which restaurant or rider
+├── shared/              Prices, coupons and prizes, used by both sides
+├── public/              Images, app icon and service worker
+├── test/                Tests
+├── mobile-wrapper/      Phone app
+└── render.yaml          Settings for Render
+```
+
+## API
+
+Send the token you get from signing in as `Authorization: Bearer <token>` where sign-in is needed.
+
+| Method | Endpoint | What it does | Sign-in |
+|---|---|---|---|
+| POST | `/api/auth/register` | Create an account | No |
+| POST | `/api/auth/login` | Sign in with email and password | No |
+| GET | `/api/auth/me` | Your account | Yes |
+| POST | `/api/auth/addresses` | Save an address | Yes |
+| GET | `/api/locations/search` | Find a city or area | No |
+| GET | `/api/restaurants` | Restaurants in a place | No |
+| GET | `/api/restaurants/:id` | One restaurant with its menu | No |
+| PUT | `/api/restaurants/:id/stock` | Mark a dish as sold out | Yes, as its owner |
+| POST | `/api/orders` | Place an order | Yes |
+| GET | `/api/orders` | Your orders | Yes |
+| GET | `/api/orders/:id/track` | Where an order is | Yes |
+| PUT | `/api/orders/:id/status` | Move an order along in the kitchen | Yes, as the restaurant's owner |
+| PUT | `/api/orders/:id/delivery-action` | Accept, pick up or deliver | Yes, as a rider |
+| GET | `/api/reservations/tables/:restaurantId` | Free tables | No |
+| POST | `/api/reservations/book` | Book a table | Yes |
+| POST | `/api/drivers/register` | Become a rider | Yes |
+| POST | `/api/user/spin` | Daily spin | Yes |
+
+The other endpoints are in `server/routes/`.
+
+## Design and motion
+
+The default look is turmeric yellow and brinjal purple, set in Anek Latin. There are five colour themes, one of them dark, and round or square corners. You'll find them under Explore, then Appearance.
+
+The animations are written in CSS and small JavaScript files in `src/motion/`, without an animation library:
+
+- Dark mode spreads out from its button like ink.
+- Digits roll when a quantity, bill or arrival time changes.
+- Headlines start scrambled and settle letter by letter.
+- Dishes in the cart and saved addresses can be swiped, and fold away when removed.
+- Saved addresses lift when you drag them.
+- Messages pile up, and spread out when you hover over or tap them.
+- The tick draws itself after an order or a booking.
+
+Swiping and dragging also work with buttons and the keyboard. The animations are off for people who ask their device for less motion.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests cover pricing, coupons, availability, permissions, the API and the cart. They use a temporary file, so your data isn't touched.
+
+## Deploy
+
+`render.yaml` sets up the app on [Render](https://render.com/) and creates a `JWT_SECRET` for it. Add `GOOGLE_CLIENT_ID` in Render if you want Google sign-in.
+
+Render's free plan doesn't keep files, so new accounts and orders are lost when the app restarts or is deployed again. To keep them, add a disk and point `DB_FILE` to it, or move the data to a database.
+
+## Phone app
+
+`mobile-wrapper/` shows the website inside an Expo app, for trying it on a real phone.
+
+1. Start the app on your computer with `npm run dev`. Vite prints a "Network" address, such as `http://192.168.1.5:5173`.
+2. Put that address in `WEB_APP_URL` in `mobile-wrapper/App.js`.
+3. Start the phone app:
+
+   ```bash
+   cd mobile-wrapper
+   npm install
+   npx expo start
+   ```
+
+4. Scan the QR code with Expo Go. Your phone and computer must be on the same Wi-Fi.
+
+## Contributing
+
+Found a bug or have an idea? [Open an issue](https://github.com/zeeshansaeed6/FoodDash/issues). To change the code, fork the project, make a branch, run `npm test`, and open a pull request.
+
+## Licence
+
+MIT.
+
+Map data is from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
