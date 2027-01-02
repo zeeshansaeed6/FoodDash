@@ -6,7 +6,7 @@ import { db } from '../db.js';
 import { optionalAuth, requireAuth } from '../middleware/authMiddleware.js';
 import { canManageRestaurant, canManageDriver, canViewOrder, forbidden } from '../access.js';
 import { priceOrder, coinBalance } from '../pricing.js';
-import { PROMOS, checkPromo, COINS_PER_RUPEE } from '../../shared/pricing.js';
+import { PROMOS, PRIZE_PROMOS, checkPromo, COINS_PER_RUPEE } from '../../shared/pricing.js';
 
 const router = express.Router();
 
@@ -57,6 +57,12 @@ router.post('/', requireAuth, (req, res) => {
     db.updateUser(req.user.id, { dashCoins: coinBalance(req.user) - bill.coinsDiscount * COINS_PER_RUPEE });
   }
 
+  // A prize coupon works once
+  if (PRIZE_PROMOS.some(promo => promo.code === bill.couponCode)) {
+    const { [bill.couponCode]: used, ...prizes } = req.user.prizes;
+    db.updateUser(req.user.id, { prizes });
+  }
+
   const order = db.createOrder({
     userId: req.user.id,
     userName: req.user.name,
@@ -86,7 +92,8 @@ router.post('/', requireAuth, (req, res) => {
     success: true,
     message: 'Order placed successfully!',
     order,
-    dashCoins: coinBalance(db.findUserById(req.user.id))
+    dashCoins: coinBalance(db.findUserById(req.user.id)),
+    prizes: db.findUserById(req.user.id).prizes || {}
   });
 });
 
@@ -347,9 +354,9 @@ router.get('/meta/promos', (req, res) => {
 });
 
 // 8. Promos: Validate & Apply Promo
-router.post('/meta/promos/apply', (req, res) => {
+router.post('/meta/promos/apply', optionalAuth, (req, res) => {
   const { code, itemTotal } = req.body;
-  const result = checkPromo(code, parseInt(itemTotal) || 0);
+  const result = checkPromo(code, parseInt(itemTotal) || 0, { prizes: req.user?.prizes });
   res.status(result.success ? 200 : 400).json(result);
 });
 

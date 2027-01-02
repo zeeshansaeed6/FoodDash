@@ -1,6 +1,7 @@
 import { 
   getCart, 
   getCartTotal, 
+  getPrizes,
   getCartCount, 
   getCartMacros,
   getDashCoins,
@@ -22,7 +23,7 @@ import { findPlace, locate } from '../utils/places.js';
 import { sounds } from '../utils/audio.js';
 import { getFoodImage } from '../utils/foodImages.js';
 import { esc } from '../utils/escapeHtml.js';
-import { PROMOS, calculateBill, checkPromo } from '../../shared/pricing.js';
+import { PROMOS, PRIZE_PROMOS, calculateBill, checkPromo, hasFreeDelivery, FREE_DELIVERY_PASS } from '../../shared/pricing.js';
 import { icon } from '../utils/icons.js';
 import { avatarStack } from '../utils/avatar.js';
 import { rolling } from '../motion/rollingNumber.js';
@@ -131,7 +132,9 @@ function renderDrawerContent(onGoHome) {
     isGiftPackaging,
     tip: tipAmount,
     couponCode: appliedCouponCode,
-    coins
+    coins,
+    prizes: getPrizes(),
+    items: cart.items
   });
   const maxCoinDiscount = billFor(availableCoins).coinsDiscount;
   const bill = billFor(isRedeemingCoins ? availableCoins : 0);
@@ -219,8 +222,9 @@ function renderDrawerContent(onGoHome) {
           </form>
         `}
         <div class="cart-drawer__chips" id="quick-coupons-wrap">
-          ${PROMOS.map(p => chip('code', p.code, p.code, appliedCouponCode === p.code)).join('')}
+          ${[...PRIZE_PROMOS.filter(p => getPrizes()[p.code]), ...PROMOS].map(p => chip('code', p.code, p.code, appliedCouponCode === p.code)).join('')}
         </div>
+        ${hasFreeDelivery(getPrizes()) ? `<p class="cart-drawer__nutrition">Delivery is free with your ${FREE_DELIVERY_PASS} prize.</p>` : ''}
         ${availableCoins >= 50 ? `
           <label class="check-row" style="margin-top: var(--sp-3);">
             <input type="checkbox" id="redeem-coins-checkbox" ${isRedeemingCoins ? 'checked' : ''} />
@@ -479,7 +483,7 @@ function renderDrawerContent(onGoHome) {
 }
 
 function applyCoupon(code, itemTotal, onGoHome) {
-  const promo = checkPromo(code, itemTotal);
+  const promo = checkPromo(code, itemTotal, { prizes: getPrizes(), items: getCart().items });
   if (!promo.success) {
     showToast(promo.message, 'warning');
     return;

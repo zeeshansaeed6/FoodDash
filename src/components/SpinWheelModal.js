@@ -1,7 +1,7 @@
 // ============================================================
 // Daily spin: one prize a day
 // ============================================================
-import { setDashCoins, getDashCoins } from './CartState.js';
+import { setDashCoins, setPrizes, getDashCoins } from './CartState.js';
 import { showToast } from './Toast.js';
 import { sounds } from '../utils/audio.js';
 import { getCurrentUser, claimDailySpin } from '../api/client.js';
@@ -133,6 +133,7 @@ function renderSpinWheel() {
         return;
       }
       localStorage.setItem(storageKey, Date.now().toString());
+      setPrizes(spin.prizes);
 
       const winIndex = spin.rewardIndex;
       const winningReward = SPIN_REWARDS[winIndex];

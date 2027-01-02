@@ -1,6 +1,6 @@
 import { showToast } from './Toast.js';
 import { placeOrder, getCurrentUser, createPaymentIntent } from '../api/client.js';
-import { clearCart, setDashCoins } from './CartState.js';
+import { clearCart, setDashCoins, setPrizes } from './CartState.js';
 import { showOrderSuccess } from './OrderSuccess.js';
 import { getActiveDeliveryLocation } from './LocationModal.js';
 import { playSuccessChime } from '../utils/soundEffects.js';
@@ -195,6 +195,7 @@ function renderPaymentPortal() {
 
       closePaymentPortal();
       setDashCoins(res.dashCoins);
+      setPrizes(res.prizes);
       clearCart();
 
       playSuccessChime();

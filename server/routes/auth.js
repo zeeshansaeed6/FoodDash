@@ -215,7 +215,8 @@ router.get('/me', requireAuth, (req, res) => {
       addresses: req.user.addresses || [],
       settings: req.user.settings || { vegOnly: false, notifications: true, smsUpdates: true, darkMode: true },
       favorites: req.user.favorites || [],
-      dashCoins: coinBalance(req.user)
+      dashCoins: coinBalance(req.user),
+      prizes: req.user.prizes || {}
     }
   });
 });
